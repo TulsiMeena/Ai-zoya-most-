@@ -112,10 +112,133 @@ class ZoyaForegroundService : Service() {
             }
 
             initAudioTrack()
+            initTextToSpeech()
+            registerUnlockReceiver()
             startMicrophoneLoop()
             liveSessionManager.startSession()
         } catch (e: Exception) {
             Log.e("ZoyaService", "Error in onCreate", e)
+        }
+    }
+
+    private var textToSpeech: android.speech.tts.TextToSpeech? = null
+    private var isTtsReady = false
+    private var unlockReceiver: android.content.BroadcastReceiver? = null
+    private var lastUnlockBriefingTime = 0L
+
+    private fun initTextToSpeech() {
+        try {
+            textToSpeech = android.speech.tts.TextToSpeech(this) { status ->
+                if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                    val hindiLocale = java.util.Locale("hi", "IN")
+                    val result = textToSpeech?.setLanguage(hindiLocale)
+                    if (result == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || result == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+                        textToSpeech?.setLanguage(java.util.Locale.US)
+                    }
+                    textToSpeech?.setPitch(1.05f)
+                    textToSpeech?.setSpeechRate(1.0f)
+                    isTtsReady = true
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("ZoyaService", "TTS Init error", e)
+        }
+    }
+
+    private fun registerUnlockReceiver() {
+        try {
+            val filter = android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_USER_PRESENT)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+            unlockReceiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    val action = intent?.action
+                    Log.i("ZoyaService", "Received screen/unlock action: $action")
+                    if (action == Intent.ACTION_USER_PRESENT) {
+                        triggerExecutiveBriefing(forced = false)
+                    }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(unlockReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(unlockReceiver, filter)
+            }
+            Log.i("ZoyaService", "Smart Unlock receiver registered successfully")
+        } catch (e: Exception) {
+            Log.e("ZoyaService", "Error registering unlock receiver", e)
+        }
+    }
+
+    fun triggerExecutiveBriefing(forced: Boolean = false) {
+        val prefs = getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE)
+        val isEnabled = prefs.getBoolean("smart_unlock_briefing", true)
+        if (!isEnabled && !forced) {
+            Log.i("ZoyaService", "Smart unlock briefing is disabled in settings")
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        if (!forced && (now - lastUnlockBriefingTime < 20000L)) {
+            Log.i("ZoyaService", "Debouncing smart unlock briefing (triggered recently)")
+            return
+        }
+        lastUnlockBriefingTime = now
+
+        scope.launch(Dispatchers.IO) {
+            try {
+                // 1. Gather battery info
+                val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+                val status = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val isCharging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+                val batteryPct = if (level != -1 && scale != -1) (level * 100 / scale) else 85
+
+                // 2. Gather time info
+                val calendar = java.util.Calendar.getInstance()
+                val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
+                val timeFormat = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault())
+                val currentTimeStr = timeFormat.format(calendar.time)
+
+                val greeting = when (hour) {
+                    in 4..11 -> "Shubh Prabhat Sir"
+                    in 12..16 -> "Shubh Dopahar Sir"
+                    in 17..21 -> "Shubh Sandhya Sir"
+                    else -> "Namaste Sir"
+                }
+
+                val chargingText = if (isCharging) "charging par hai" else ""
+                val spokenBriefing = "$greeting! Samay $currentTimeStr hai, battery $batteryPct percent $chargingText hai. Zoya taiyar hai, kahiye kya madad karu?"
+
+                Log.i("ZoyaService", "Delivering Executive Briefing: $spokenBriefing")
+
+                // Update messages in log
+                _messages.value = (_messages.value + "🔓 [Executive Briefing]: $spokenBriefing").takeLast(100)
+
+                val isGeminiLiveReady = (currentState != ZoyaState.IDLE)
+                if (isGeminiLiveReady) {
+                    liveSessionManager.sendTextMessage("User ne screen unlock kiya hai. Ek chhota Hindi Executive Briefing response dein: '$spokenBriefing'")
+                } else {
+                    speakViaTts(spokenBriefing)
+                }
+            } catch (e: Exception) {
+                Log.e("ZoyaService", "Error during executive briefing", e)
+            }
+        }
+    }
+
+    fun speakViaTts(text: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                textToSpeech?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "BRIEFING_TTS")
+            } else {
+                @Suppress("DEPRECATION")
+                textToSpeech?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null)
+            }
+        } catch (e: Exception) {
+            Log.e("ZoyaService", "TTS speak error", e)
         }
     }
 
@@ -341,6 +464,15 @@ class ZoyaForegroundService : Service() {
         currentState = ZoyaState.IDLE
         onStateChange?.invoke(currentState)
         audioOutputQueue.clear()
+        try {
+            unlockReceiver?.let { unregisterReceiver(it) }
+            unlockReceiver = null
+        } catch (e: Exception) {}
+        try {
+            textToSpeech?.stop()
+            textToSpeech?.shutdown()
+            textToSpeech = null
+        } catch (e: Exception) {}
         try { audioRecord?.stop() } catch (e: Exception) {}
         try { audioRecord?.release() } catch (e: Exception) {}
         try { audioTrack?.stop() } catch (e: Exception) {}

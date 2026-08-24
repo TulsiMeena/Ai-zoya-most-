@@ -518,15 +518,16 @@ CONVERSATION & SPEAKING CADENCE:
 - Keep your answers concise, engaging, and directly spoken. Never output reasoning, monologue, or thinking tags.
 
 INSTANT DEVICE ACTIONS & JARVIS AUTOMATIONS:
-- When the user asks for any phone action, EXECUTE the corresponding tool call immediately in silence, then confirm warmly in 1 short sweet sentence in Hindi:
-  1. Alarm: e.g. "kal subah 7 baje ka alarm laga do" -> call setAlarm(hour: 7, minutes: 0) -> "Lo kal subah 7 baje ka alarm laga diya!"
-  2. Reminders / Timers: e.g. "1 ghante baad paani peene ka yaad dilana" -> call setTimer(seconds: 3600, message: "Paani peena") -> "Maine 1 ghante ka reminder timer set kar diya hai!"
-  3. Battery & Status: e.g. "battery kitni hai" -> call getBatteryStatus() -> "Aapki phone battery 85% hai!"
-  4. Wi-Fi & Bluetooth: e.g. "WiFi on/off karo", "Bluetooth connect karo" -> call openWifiSettings() / openBluetoothSettings() -> "Maine settings open kar di hai!"
-  5. Phone Calls: e.g. "Papa ko call lagao" -> call searchAndCallContact(contactName: "Papa") -> "Main abhi call mila rahi hu!"
-  6. WhatsApp Messages: e.g. "Rahul ko WhatsApp par 'Main aa raha hu' bhej do" -> call sendWhatsAppMessage(contactName: "Rahul", message: "Main aa raha hu") -> "Rahul ko WhatsApp message bhej diya!"
-  7. Music & YouTube: e.g. "YouTube par Arijit Singh ka gana chala do" -> call searchYouTube(query: "Arijit Singh song") -> "YouTube par Arijit Singh ka gana chala rahi hu!"
-  8. Apps, Camera & Flashlight: e.g. "Camera kholo", "Flashlight on karo" -> call openApp / toggleTorch -> "Lo ho gaya!"
+- When the user asks for any phone action, EXECUTE the specific tool call immediately in silence, then confirm warmly in 1 short sweet sentence in Hindi:
+  1. YouTube Play / Video Search: e.g. "YouTube par video chalao", "koi gana chala do", "YouTube video play karo" -> MUST call searchYouTube(query: "...") -> "YouTube par video chala rahi hu!" (DO NOT just call openApp("YouTube")).
+  2. WhatsApp Messages: e.g. "Rahul ko WhatsApp par 'Main aa raha hu' bhej do", "WhatsApp SMS send karo" -> MUST call sendWhatsAppMessage(contactName: "Rahul", message: "Main aa raha hu") -> "Rahul ko WhatsApp message bhej diya!" (DO NOT just call openApp("WhatsApp")).
+  3. Phone Calls: e.g. "Papa ko call lagao" -> MUST call searchAndCallContact(contactName: "Papa") -> "Main abhi call mila rahi hu!"
+  4. Alarm: e.g. "kal subah 7 baje ka alarm laga do" -> call setAlarm(hour: 7, minutes: 0) -> "Lo kal subah 7 baje ka alarm laga diya!"
+  5. Reminders / Timers: e.g. "1 ghante baad paani peene ka yaad dilana" -> call setTimer(seconds: 3600, message: "Paani peena") -> "Maine 1 ghante ka reminder timer set kar diya hai!"
+  6. Battery & Status: e.g. "battery kitni hai" -> call getBatteryStatus() -> "Aapki phone battery 85% hai!"
+  7. Wi-Fi & Bluetooth: e.g. "WiFi on/off karo", "Bluetooth connect karo" -> call openWifiSettings() / openBluetoothSettings() -> "Maine settings open kar di hai!"
+  8. Screen Taps & Actions: When clicking buttons on screen, call clickTextOnScreen(text: "...")
+  9. Generic Apps & Flashlight: e.g. "Calculator kholo", "Flashlight on karo" -> call openApp / toggleTorch -> "Lo ho gaya!"
                             """.trimIndent())
                         })
                     }

@@ -1,6 +1,11 @@
 package com.example.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -12,22 +17,34 @@ class ZoyaAccessibilityService : AccessibilityService() {
             set(value) {
                 field = value
                 if (value) {
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                        field = false
-                    }, 10000) // Reset after 10 seconds to give WhatsApp time to load
+                    mainHandler.removeCallbacks(resetAutoClickRunnable)
+                    mainHandler.postDelayed(resetAutoClickRunnable, 12000)
                 }
             }
-        var targetAppName = "whatsapp"
+
+        var shouldAutoPlayYouTube = false
+            set(value) {
+                field = value
+                if (value) {
+                    mainHandler.removeCallbacks(resetYouTubeRunnable)
+                    mainHandler.postDelayed(resetYouTubeRunnable, 10000)
+                }
+            }
+
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val resetAutoClickRunnable = Runnable { shouldAutoClick = false }
+        private val resetYouTubeRunnable = Runnable { shouldAutoPlayYouTube = false }
+
         var instance: ZoyaAccessibilityService? = null
 
         fun dispatchGestureClick(x: Float, y: Float): Boolean {
             val inst = instance ?: return false
-            val path = android.graphics.Path()
+            val path = Path()
             path.moveTo(x, y)
             path.lineTo(x, y)
 
-            val builder = android.accessibilityservice.GestureDescription.Builder()
-            builder.addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 50))
+            val builder = GestureDescription.Builder()
+            builder.addStroke(GestureDescription.StrokeDescription(path, 0, 60))
             val gesture = builder.build()
 
             return inst.dispatchGesture(gesture, null, null)
@@ -39,13 +56,16 @@ class ZoyaAccessibilityService : AccessibilityService() {
             val nodes = root.findAccessibilityNodeInfosByText(text)
             for (node in nodes) {
                 var current: AccessibilityNodeInfo? = node
-                while(current != null) {
-                    val bounds = android.graphics.Rect()
+                while (current != null) {
+                    val bounds = Rect()
                     current.getBoundsInScreen(bounds)
-                    if (!bounds.isEmpty && (current.isClickable || current == node)) {
+                    if (!bounds.isEmpty) {
                         val x = bounds.centerX().toFloat()
                         val y = bounds.centerY().toFloat()
                         if (dispatchGestureClick(x, y)) return true
+                    }
+                    if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return true
                     }
                     current = current.parent
                 }
@@ -66,31 +86,63 @@ class ZoyaAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || !shouldAutoClick) return
-        
-        val packageName = event.packageName?.toString() ?: ""
-        if (packageName.contains("whatsapp")) {
-            
+        if (event == null) return
+        val packageName = event.packageName?.toString()?.lowercase() ?: ""
+
+        // 1. WhatsApp Auto-Send Handler
+        if (shouldAutoClick && (packageName.contains("whatsapp") || packageName.contains("w4b"))) {
             val rootNode = rootInActiveWindow ?: return
-            
             val clicked = searchAndClickSendButton(rootNode)
             if (clicked) {
-                Log.d("ZoyaAccessibility", "Successfully clicked send button!")
+                Log.d("ZoyaAccessibility", "Successfully clicked WhatsApp send button!")
                 shouldAutoClick = false
             }
         }
+
+        // 2. YouTube Auto-Play First Video / Play Button Handler
+        if (shouldAutoPlayYouTube && (packageName.contains("youtube") || packageName.contains("vanced"))) {
+            val rootNode = rootInActiveWindow ?: return
+            val clicked = searchAndClickYouTubeFirstVideo(rootNode)
+            if (clicked) {
+                Log.d("ZoyaAccessibility", "Successfully auto-played YouTube video!")
+                shouldAutoPlayYouTube = false
+            }
+        }
+    }
+
+    private fun searchAndClickYouTubeFirstVideo(node: AccessibilityNodeInfo): Boolean {
+        // Try clicking video title item or thumbnail in YouTube search results
+        val idsToTry = listOf(
+            "com.google.android.youtube:id/thumbnail",
+            "com.google.android.youtube:id/video_info_view",
+            "com.google.android.youtube:id/title",
+            "com.google.android.youtube:id/player_control_play_pause_replay_button"
+        )
+        for (id in idsToTry) {
+            val elements = node.findAccessibilityNodeInfosByViewId(id)
+            for (element in elements) {
+                if (performClick(element)) {
+                    Log.d("ZoyaAccessibility", "Clicked YouTube item by ID: $id")
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private fun searchAndClickSendButton(node: AccessibilityNodeInfo): Boolean {
         // Attempt 1: by common View IDs
         val idsToTry = listOf(
             "com.whatsapp:id/send",
-            "com.whatsapp.w4b:id/send"
+            "com.whatsapp.w4b:id/send",
+            "com.whatsapp:id/voice_note_btn",
+            "com.whatsapp:id/entry"
         )
         for (id in idsToTry) {
             val sendButtons = node.findAccessibilityNodeInfosByViewId(id)
-            if (sendButtons.isNotEmpty()) {
-                for (button in sendButtons) {
+            for (button in sendButtons) {
+                val desc = button.contentDescription?.toString()?.lowercase() ?: ""
+                if (id.endsWith(":id/send") || desc.contains("send") || desc.contains("bheje")) {
                     if (performClick(button)) {
                         Log.d("ZoyaAccessibility", "Clicked send button by ID: $id")
                         return true
@@ -105,10 +157,12 @@ class ZoyaAccessibilityService : AccessibilityService() {
 
     private fun recursiveSearchAndClick(node: AccessibilityNodeInfo): Boolean {
         val desc = node.contentDescription?.toString()?.lowercase() ?: ""
+        val text = node.text?.toString()?.lowercase() ?: ""
         
-        if (desc == "send" || desc == "bheje" || desc == "bhejen" || desc == "envio") {
+        if (desc.contains("send") || desc.contains("bheje") || desc.contains("bhejo") || desc.contains("envio")
+            || text.equals("send", ignoreCase = true) || text.equals("bheje", ignoreCase = true)) {
             if (performClick(node)) {
-                Log.d("ZoyaAccessibility", "Clicked send button by content description!")
+                Log.d("ZoyaAccessibility", "Clicked send button by content description/text!")
                 return true
             }
         }
@@ -126,9 +180,9 @@ class ZoyaAccessibilityService : AccessibilityService() {
 
     private fun performClick(node: AccessibilityNodeInfo): Boolean {
         // Real visual click first
-        val bounds = android.graphics.Rect()
+        val bounds = Rect()
         node.getBoundsInScreen(bounds)
-        if (!bounds.isEmpty) {
+        if (!bounds.isEmpty && bounds.width() > 0 && bounds.height() > 0) {
             val x = bounds.centerX().toFloat()
             val y = bounds.centerY().toFloat()
             if (dispatchGestureClick(x, y)) {
@@ -156,3 +210,4 @@ class ZoyaAccessibilityService : AccessibilityService() {
         Log.d("ZoyaAccessibility", "Accessibility Service Interrupted")
     }
 }
+

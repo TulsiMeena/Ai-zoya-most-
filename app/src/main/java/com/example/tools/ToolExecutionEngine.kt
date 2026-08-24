@@ -198,33 +198,61 @@ class ToolExecutionEngine(private val context: Context) {
             return "ERROR: You tried to use 121 instead of the contact name. DO NOT invent numbers. Use the exact contact name provided by the user."
         }
 
-        val isNumber = nameOrNumber.count { it.isDigit() } >= 7 || nameOrNumber.matches(Regex("^[0-9+\\-*#]+$"))
+        val digitsCount = nameOrNumber.count { it.isDigit() }
+        val isNumber = digitsCount >= 7 || nameOrNumber.matches(Regex("^[0-9+\\-*# ]+$")) && digitsCount >= 5
         
-        val number = if (isNumber) {
-            nameOrNumber
+        var targetNumber: String? = null
+        var foundContactName = nameOrNumber
+
+        if (isNumber) {
+            targetNumber = nameOrNumber.replace(Regex("[^0-9+]"), "")
         } else {
             val matches = findContacts(nameOrNumber)
-            if (matches.isEmpty()) return "Could not find a phone number for '$nameOrNumber'. Please ask the user for the correct name."
-            matches.first().second
+            if (matches.isNotEmpty()) {
+                val bestMatch = matches.first()
+                foundContactName = bestMatch.first
+                targetNumber = bestMatch.second.replace(Regex("[^0-9+]"), "")
+            }
         }
-        
-        // WhatsApp URLs formatting: numbers should typically not have spaces or +. 
-        // We'll strip non-digits. (Country code may be required, assume it's attached or it will just try to prompt a chat)
-        val cleanNumber = number.replace(Regex("[^0-9+]"), "")
-        
-        val url = "https://api.whatsapp.com/send?phone=$cleanNumber&text=${Uri.encode(message)}"
-        val intent = Intent(Intent.ACTION_VIEW)
-        intent.data = Uri.parse(url)
-        intent.setPackage("com.whatsapp")
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        
+
+        // Format clean phone number: ensure country code (default to 91 for India if 10 digits)
+        val formattedNumber = if (targetNumber != null) {
+            var num = targetNumber.trimStart('+').replace(Regex("[^0-9]"), "")
+            if (num.length == 10) {
+                num = "91$num" // default Indian country code for 10 digit numbers
+            }
+            num
+        } else null
+
         try {
             com.example.accessibility.ZoyaAccessibilityService.shouldAutoClick = true
+
+            val intent = if (formattedNumber != null && formattedNumber.isNotEmpty()) {
+                // Direct WhatsApp Chat with prefilled text and auto send
+                val url = "https://api.whatsapp.com/send?phone=$formattedNumber&text=${Uri.encode(message)}"
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    setPackage("com.whatsapp")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } else {
+                // Fallback to sending text via WhatsApp chooser / contact search
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    setPackage("com.whatsapp")
+                    putExtra(Intent.EXTRA_TEXT, message)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+
             context.startActivity(intent)
-            return "I am automatically sending the WhatsApp message to $nameOrNumber."
-        } catch(e: Exception) {
-             com.example.accessibility.ZoyaAccessibilityService.shouldAutoClick = false
-             return "WhatsApp may not be installed."
+            return if (formattedNumber != null) {
+                "WhatsApp par $foundContactName ($formattedNumber) ko message bhej diya gaya hai aur auto-send kiya ja raha hai."
+            } else {
+                "WhatsApp open ho gaya hai '$message' message ke saath. Contact select kijiye."
+            }
+        } catch (e: Exception) {
+            com.example.accessibility.ZoyaAccessibilityService.shouldAutoClick = false
+            return "WhatsApp app install nahi mila ya open karne me dikkat aayi: ${e.message}"
         }
     }
 
@@ -245,15 +273,29 @@ class ToolExecutionEngine(private val context: Context) {
     }
 
     private fun searchYouTube(query: String): String {
-        val intent = Intent(Intent.ACTION_SEARCH)
-        intent.setPackage("com.google.android.youtube")
-        intent.putExtra("query", query)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
+            com.example.accessibility.ZoyaAccessibilityService.shouldAutoPlayYouTube = true
+
+            // Try opening direct search intent in YouTube app with auto-play trigger
+            val intent = Intent(Intent.ACTION_SEARCH).apply {
+                setPackage("com.google.android.youtube")
+                putExtra("query", query)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             context.startActivity(intent)
-            return "Opened YouTube with search query: $query"
+            return "YouTube par '$query' video play kiya ja raha hai."
         } catch (e: Exception) {
-            return "YouTube app not found on device."
+            try {
+                // Fallback to web browser or generic video player
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(webIntent)
+                return "YouTube search browser/app me open ho gaya: $query"
+            } catch (ex: Exception) {
+                com.example.accessibility.ZoyaAccessibilityService.shouldAutoPlayYouTube = false
+                return "YouTube open karne me asafal: ${ex.message}"
+            }
         }
     }
 
@@ -300,34 +342,40 @@ class ToolExecutionEngine(private val context: Context) {
                 val containsMatches = mutableListOf<Pair<String, String>>()
                 val fuzzyMatches = mutableListOf<Pair<Int, Pair<String, String>>>()
                 
-                val cleanPattern = namePattern.lowercase().replace(Regex("[^a-z0-9 ]"), "").trim()
-                val searchWords = cleanPattern.split(" ").filter { it.isNotEmpty() }
+                // Normalize input pattern: strip honorifics like 'ji', 'bhai', 'ko', 'ko call'
+                var normalizedPattern = namePattern.lowercase()
+                    .replace(Regex("\\b(ko|ji|bhai|sir|mam|message|call|whatsapp|par|pe)\\b"), "")
+                    .trim()
+                if (normalizedPattern.isEmpty()) normalizedPattern = namePattern.lowercase()
+
+                val cleanPattern = normalizedPattern.replace(Regex("[^a-z0-9\\p{InDevanagari} ]"), "").trim()
+                val searchWords = cleanPattern.split(" ").filter { it.length >= 2 }
 
                 while (cursor.moveToNext()) {
                     val contactName = cursor.getString(nameIdx) ?: continue
                     val contactNum = cursor.getString(numIdx) ?: continue
                     
-                    val cleanContactName = contactName.lowercase().replace(Regex("[^a-z0-9 ]"), "").trim()
-                    
+                    val cleanContactName = contactName.lowercase().replace(Regex("[^a-z0-9\\p{InDevanagari} ]"), "").trim()
                     if (cleanContactName.isEmpty()) continue
 
                     val contactNameNoSpace = cleanContactName.replace(" ", "")
                     val patternNoSpace = cleanPattern.replace(" ", "")
 
-                    if (contactNameNoSpace == patternNoSpace || cleanContactName == cleanPattern) {
+                    if (contactNameNoSpace.equals(patternNoSpace, ignoreCase = true) || cleanContactName.equals(cleanPattern, ignoreCase = true)) {
                         exactMatches.add(Pair(contactName, contactNum))
-                    } else if (contactNameNoSpace.startsWith(patternNoSpace) || cleanContactName.startsWith(cleanPattern)) {
+                    } else if (contactNameNoSpace.startsWith(patternNoSpace, ignoreCase = true) || cleanContactName.startsWith(cleanPattern, ignoreCase = true)) {
                         startsWithMatches.add(Pair(contactName, contactNum))
-                    } else if (searchWords.isNotEmpty() && searchWords.all { cleanContactName.contains(it) }) {
+                    } else if (searchWords.isNotEmpty() && searchWords.any { cleanContactName.contains(it, ignoreCase = true) }) {
                         containsMatches.add(Pair(contactName, contactNum))
-                    } else if (contactNameNoSpace.contains(patternNoSpace) && patternNoSpace.length > 2) {
+                    } else if (patternNoSpace.isNotEmpty() && contactNameNoSpace.contains(patternNoSpace, ignoreCase = true) && patternNoSpace.length >= 2) {
                         containsMatches.add(Pair(contactName, contactNum))
                     }
                     
-                    val distance = levenshtein(contactNameNoSpace, patternNoSpace)
-                    // If within reasonable error margin (e.g. 2 typos)
-                    if (distance <= 2 && patternNoSpace.length > 3) {
-                        fuzzyMatches.add(Pair(distance, Pair(contactName, contactNum)))
+                    if (patternNoSpace.length >= 3) {
+                        val distance = levenshtein(contactNameNoSpace, patternNoSpace)
+                        if (distance <= 2) {
+                            fuzzyMatches.add(Pair(distance, Pair(contactName, contactNum)))
+                        }
                     }
                 }
                 

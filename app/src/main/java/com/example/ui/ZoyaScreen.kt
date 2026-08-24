@@ -69,6 +69,11 @@ import androidx.compose.material.icons.filled.Clear
 
 
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+
 @Composable
 fun ZoyaScreen() {
     val navController = rememberNavController()
@@ -112,6 +117,7 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
     var serviceStarted by remember { mutableStateOf(ZoyaForegroundService.activeService != null) }
     var showMenu by remember { mutableStateOf(false) }
     var promptText by remember { mutableStateOf("") }
+    var isSmartUnlockEnabled by remember { mutableStateOf(prefs.getBoolean("smart_unlock_briefing", true)) }
 
     val isKeyConfigured = apiKey.isNotEmpty() && apiKey != "MY_GEMINI_API_KEY" && apiKey != "YOUR_API_KEY"
 
@@ -228,7 +234,8 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .background(
                         color = Color.White.copy(alpha = 0.05f),
                         shape = RoundedCornerShape(32.dp)
@@ -238,7 +245,7 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
                         color = Color.White.copy(alpha = 0.15f),
                         shape = RoundedCornerShape(32.dp)
                     )
-                    .padding(24.dp)
+                    .padding(20.dp)
             ) {
                 // API status pill
                 Row(
@@ -456,6 +463,114 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
                         shape = RoundedCornerShape(24.dp)
                     ) {
                         Text("Disconnect", fontWeight = FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // --- Smart Unlock Executive Briefing Card ---
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFF80D8FF).copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🔓", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Column {
+                                Text(
+                                    "स्मार्ट अनलॉक एग्जीक्यूटिव ब्रीफिंग",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    "Smart Unlock Executive Briefing",
+                                    color = Color(0xFF80D8FF),
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = isSmartUnlockEnabled,
+                            onCheckedChange = {
+                                isSmartUnlockEnabled = it
+                                prefs.edit().putBoolean("smart_unlock_briefing", it).apply()
+                                android.widget.Toast.makeText(
+                                    context,
+                                    if (it) "स्मार्ट अनलॉक ब्रीफिंग चालू (Enabled)" else "स्मार्ट अनलॉक ब्रीफिंग बंद (Disabled)",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFF00E676),
+                                checkedTrackColor = Color(0xFF00E676).copy(alpha = 0.3f),
+                                uncheckedThumbColor = Color.LightGray,
+                                uncheckedTrackColor = Color.White.copy(alpha = 0.1f)
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "📱 जब भी आप स्क्रीन को लॉक से अनलॉक करेंगे, जोया तुरंत आपको टाइम, बैटरी स्टेटस और रेडीनेस की वॉयस ब्रीफिंग देगी।",
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                if (!serviceStarted) {
+                                    val intent = Intent(context, ZoyaForegroundService::class.java)
+                                    ContextCompat.startForegroundService(context, intent)
+                                    serviceStarted = true
+                                    android.widget.Toast.makeText(context, "Zoya चालू हो रही है... ब्रीफिंग शुरू हो रही है", android.widget.Toast.LENGTH_SHORT).show()
+                                    // Trigger shortly after starting
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                        kotlinx.coroutines.delay(1000)
+                                        ZoyaForegroundService.activeService?.triggerExecutiveBriefing(forced = true)
+                                    }
+                                } else {
+                                    android.widget.Toast.makeText(context, "🔊 ब्रीफिंग चल रही है...", android.widget.Toast.LENGTH_SHORT).show()
+                                    ZoyaForegroundService.activeService?.triggerExecutiveBriefing(forced = true)
+                                }
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF80D8FF).copy(alpha = 0.2f),
+                                contentColor = Color(0xFF80D8FF)
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF80D8FF).copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("🔊 टेस्ट ब्रीफिंग (Test Now)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Text(
+                            text = if (serviceStarted && isSmartUnlockEnabled) "● Active" else "○ Inactive",
+                            color = if (serviceStarted && isSmartUnlockEnabled) Color(0xFF00E676) else Color.Gray,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
