@@ -466,7 +466,57 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // --- 24/7 Always Active & Wake Word Card ---
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF00E676).copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFF00E676).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🎙️", fontSize = 20.sp)
+                        Spacer(modifier = Modifier.size(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "24 घंटे एक्टिव • वेक वर्ड 'ज़ोया' (Zoya)",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                "24/7 Background Wake Word Detection",
+                                color = Color(0xFF00E676),
+                                fontSize = 10.sp
+                            )
+                        }
+                        Text(
+                            text = if (serviceStarted) "● 24/7 Active" else "○ Off",
+                            color = if (serviceStarted) Color(0xFF00E676) else Color.Gray,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "✨ एक बार चालू करने पर ज़ोया 24 घंटे बैकग्राउंड में तैयार रहेगी।\n🤫 जब आप दूसरों से बात करेंगे तब ज़ोया चुप रहेगी, लेकिन जैसे ही आप 'ज़ोया' (Zoya) नाम लेंगे, वह तुरंत जवाब देगी!",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // --- Smart Unlock Executive Briefing Card ---
                 Column(

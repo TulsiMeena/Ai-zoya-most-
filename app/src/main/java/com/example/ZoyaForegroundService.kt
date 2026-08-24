@@ -32,6 +32,7 @@ class ZoyaForegroundService : Service() {
     private val job = Job()
     private val scope = CoroutineScope(Dispatchers.IO + job)
 
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
     private var audioRecord: AudioRecord? = null
     private var audioTrack: AudioTrack? = null
 
@@ -111,11 +112,19 @@ class ZoyaForegroundService : Service() {
                 }
             }
 
+            try {
+                val powerManager = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                wakeLock = powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Zoya::24HourBackgroundListener")
+                wakeLock?.acquire(24 * 60 * 60 * 1000L) // 24 hours
+            } catch (e: Exception) {
+                Log.w("ZoyaService", "Could not acquire WakeLock", e)
+            }
+
             initAudioTrack()
             initTextToSpeech()
             registerUnlockReceiver()
             startMicrophoneLoop()
-            liveSessionManager.startSession()
+            liveSessionManager.startSession(greetOnConnect = false)
         } catch (e: Exception) {
             Log.e("ZoyaService", "Error in onCreate", e)
         }
@@ -135,8 +144,25 @@ class ZoyaForegroundService : Service() {
                     if (result == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || result == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
                         textToSpeech?.setLanguage(java.util.Locale.US)
                     }
-                    textToSpeech?.setPitch(1.05f)
-                    textToSpeech?.setSpeechRate(1.0f)
+
+                    // Try to set high quality female voice if available in engine
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        try {
+                            val voices = textToSpeech?.voices
+                            val femaleVoice = voices?.firstOrNull { 
+                                (it.locale.language == "hi" || it.locale.language == "en") && 
+                                (it.name.contains("female", ignoreCase = true) || it.name.contains("f0", ignoreCase = true) || it.name.contains("hi-in-x-hie", ignoreCase = true))
+                            }
+                            if (femaleVoice != null) {
+                                textToSpeech?.voice = femaleVoice
+                            }
+                        } catch (e: Exception) {
+                            Log.w("ZoyaService", "Voice selection fallback", e)
+                        }
+                    }
+
+                    textToSpeech?.setPitch(1.1f) // Youthful, clear tone
+                    textToSpeech?.setSpeechRate(1.0f) // Natural human conversational speed
                     isTtsReady = true
                 }
             }
@@ -203,14 +229,14 @@ class ZoyaForegroundService : Service() {
                 val currentTimeStr = timeFormat.format(calendar.time)
 
                 val greeting = when (hour) {
-                    in 4..11 -> "Shubh Prabhat Sir"
-                    in 12..16 -> "Shubh Dopahar Sir"
-                    in 17..21 -> "Shubh Sandhya Sir"
-                    else -> "Namaste Sir"
+                    in 4..11 -> "शुभ प्रभात!"
+                    in 12..16 -> "शुभ दोपहर!"
+                    in 17..21 -> "शुभ संध्या!"
+                    else -> "नमस्ते!"
                 }
 
-                val chargingText = if (isCharging) "charging par hai" else ""
-                val spokenBriefing = "$greeting! Samay $currentTimeStr hai, battery $batteryPct percent $chargingText hai. Zoya taiyar hai, kahiye kya madad karu?"
+                val chargingText = if (isCharging) "चार्जिंग पर" else ""
+                val spokenBriefing = "$greeting समय $currentTimeStr है। बैटरी $batteryPct प्रतिशत $chargingText है। ज़ोया तैयार है, बताइए क्या मदद करूँ?"
 
                 Log.i("ZoyaService", "Delivering Executive Briefing: $spokenBriefing")
 
@@ -477,6 +503,12 @@ class ZoyaForegroundService : Service() {
         try { audioRecord?.release() } catch (e: Exception) {}
         try { audioTrack?.stop() } catch (e: Exception) {}
         try { audioTrack?.release() } catch (e: Exception) {}
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+            wakeLock = null
+        } catch (e: Exception) {}
         try { liveSessionManager.stopSession() } catch (e: Exception) {}
         job.cancel()
     }
@@ -485,7 +517,7 @@ class ZoyaForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
                 "ZOYA_CHANNEL",
-                "Zoya Assistant Service",
+                "Zoya 24/7 AI Assistant",
                 NotificationManager.IMPORTANCE_LOW
             )
             val manager = getSystemService(NotificationManager::class.java)
@@ -495,10 +527,11 @@ class ZoyaForegroundService : Service() {
 
     private fun createNotification(): Notification {
         return NotificationCompat.Builder(this, "ZOYA_CHANNEL")
-            .setContentTitle("Zoya is listening...")
-            .setContentText("Background assistant active.")
+            .setContentTitle("Zoya 24/7 AI चालू है")
+            .setContentText("Wake Word 'Zoya' बोलने पर तुरंत जवाब देगी...")
             .setSmallIcon(R.mipmap.ic_launcher_round)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
             .build()
     }
 }
