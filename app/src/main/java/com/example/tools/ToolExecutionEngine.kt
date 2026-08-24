@@ -89,6 +89,9 @@ class ToolExecutionEngine(private val context: Context) {
                     val message = args["message"]?.jsonPrimitive?.content ?: ""
                     setTimer(seconds, message)
                 }
+                "getCurrentTime" -> {
+                    getCurrentTimeAndDate()
+                }
                 "getBatteryStatus" -> {
                     getBatteryStatus()
                 }
@@ -561,6 +564,21 @@ class ToolExecutionEngine(private val context: Context) {
             "Timer/reminder set for ${if (minutes > 0) "$minutes minutes" else "$seconds seconds"}" + if (message.isNotBlank()) " ($message)" else ""
         } catch (e: Exception) {
             "Failed to set timer: ${e.message}"
+        }
+    }
+
+    private fun getCurrentTimeAndDate(): String {
+        return try {
+            val now = java.util.Date()
+            val timeFormat = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault())
+            val dateFormat = java.text.SimpleDateFormat("EEEE, dd MMMM yyyy", java.util.Locale.getDefault())
+            val timeZone = java.util.TimeZone.getDefault().displayName
+            val timeStr = timeFormat.format(now)
+            val dateStr = dateFormat.format(now)
+            "Abhi samay $timeStr hai, aur aaj $dateStr hai (Timezone: $timeZone)."
+        } catch (e: Exception) {
+            val now = java.util.Date().toString()
+            "Current device time is $now"
         }
     }
 

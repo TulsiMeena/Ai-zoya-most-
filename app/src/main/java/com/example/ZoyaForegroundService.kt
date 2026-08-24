@@ -429,11 +429,8 @@ class ZoyaForegroundService : Service() {
     }
 
     private var consecutiveLoudChunks = 0
-    private var lastFlushTime = 0L
-
-    private var lastUserSpeechTime = 0L
-    private var isUserCurrentlyTalking = false
-    private var speechStartTime = 0L
+    private var consecutiveQuietChunks = 0
+    private var isUserSpeakingLocally = false
 
     private fun processAudio(buffer: ShortArray, length: Int) {
         val state = liveSessionManager.zoyaState.value
@@ -449,13 +446,34 @@ class ZoyaForegroundService : Service() {
         }
         val avgVolume = if (length > 0) sum / length else 0
 
-        // If Zoya is speaking through phone loudspeaker, don't send microphone feedback
-        // unless user speaks loudly to interrupt
+        // If Zoya is speaking through phone loudspeaker, allow seamless barge-in interruption
+        // When user speaks (volume > 2200), stream microphone audio to Gemini Live to trigger instant barge-in interrupt
         if (isSpeaking) {
-            if (avgVolume > 6500) {
+            if (avgVolume > 2200) {
                 liveSessionManager.sendAudioData(buffer, length)
             }
             return
+        }
+
+        // Fast Client-Side Voice Activity Detection for instant response
+        // Chunk size is 50ms (800 samples)
+        val speechThreshold = 600
+        if (avgVolume > speechThreshold) {
+            consecutiveLoudChunks++
+            consecutiveQuietChunks = 0
+            if (consecutiveLoudChunks >= 2) {
+                isUserSpeakingLocally = true
+            }
+        } else {
+            consecutiveQuietChunks++
+            if (consecutiveQuietChunks > 1) {
+                consecutiveLoudChunks = 0
+            }
+            // After ~500ms (10 chunks of 50ms) of silence following active speech, signal end of turn
+            if (isUserSpeakingLocally && consecutiveQuietChunks >= 10) {
+                isUserSpeakingLocally = false
+                liveSessionManager.notifyEndOfSpeech()
+            }
         }
 
         // Stream continuous audio smoothly to Gemini Live API
