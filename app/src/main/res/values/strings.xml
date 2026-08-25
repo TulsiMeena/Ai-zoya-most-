@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Zoya Assistant</string>
-    <string name="accessibility_service_description">Allows Zoya to automatically click buttons like the Send message button in WhatsApp for you.</string>
+    <string name="app_name">JARVIS</string>
+    <string name="accessibility_service_description">Allows J.A.R.V.I.S. to automatically perform phone automations like WhatsApp messaging and screen controls.</string>
 </resources>

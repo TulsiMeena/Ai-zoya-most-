@@ -1,78 +1,154 @@
 package com.example.ui
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.example.ZoyaForegroundService
-import com.example.live.ZoyaState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.border
-
-import androidx.compose.foundation.BorderStroke
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.TextField
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.collectAsState
+import com.example.BuildConfig
+import com.example.ZoyaForegroundService
+import com.example.accessibility.ZoyaAccessibilityService
+import com.example.live.ZoyaState
+import android.provider.Settings
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Warning
+import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisCyanBright
+import com.example.ui.theme.JarvisCyanDim
+import com.example.ui.theme.JarvisDeepBlue
+import com.example.ui.theme.JarvisElectricBlue
+import com.example.ui.theme.JarvisGold
+import com.example.ui.theme.JarvisGoldDim
+import com.example.ui.theme.JarvisGreen
+import com.example.ui.theme.JarvisObsidian
+import com.example.ui.theme.JarvisObsidianCard
+import com.example.ui.theme.JarvisRed
+import com.example.ui.theme.JarvisTextGlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
-import android.content.Context
-import android.net.Uri
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
+data class VoiceOption(
+    val id: String,
+    val name: String,
+    val description: String,
+    val style: String,
+    val defaultPitch: Float = 1.0f,
+    val defaultSpeed: Float = 1.0f
+)
 
-
-
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+val JARVIS_VOICE_LIST = listOf(
+    VoiceOption("Puck", "J.A.R.V.I.S. (Classic British)", "Crisp, refined, witty butler & tactical AI", "Original JARVIS", 1.0f, 1.05f),
+    VoiceOption("Charon", "J.A.R.V.I.S. (Deep Command)", "Deep, authoritative, tactical battle matrix", "Deep Baritone", 0.9f, 1.0f),
+    VoiceOption("Kore", "Quantum Analytical", "Warm, ultra-precise, crystal-clear intellect", "Analytical AI", 1.05f, 1.0f),
+    VoiceOption("Fenrir", "Titan War Machine", "Heavy resonance, bold robotic defense core", "Titan Heavy", 0.85f, 0.95f),
+    VoiceOption("Aoede", "F.R.I.D.A.Y. Protocol", "Melodic, elegant, sophisticated companion", "Cyber Elegant", 1.15f, 1.05f)
+)
 
 @Composable
 fun ZoyaScreen() {
@@ -80,31 +156,44 @@ fun ZoyaScreen() {
 
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
-            HomeScreen(
-                onNavigateToChat = { navController.navigate("chat") }
+            JarvisHomeScreen(
+                onNavigateToChat = { navController.navigate("chat") },
+                onNavigateToVoice = { navController.navigate("voice_changer") }
             )
         }
         composable("chat") {
-            ChatScreen(
+            JarvisConsoleScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable("voice_changer") {
+            JarvisVoiceChangerScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(onNavigateToChat: () -> Unit) {
+fun JarvisHomeScreen(
+    onNavigateToChat: () -> Unit,
+    onNavigateToVoice: () -> Unit
+) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE) }
-    
-    // Resolve effective API key from SharedPreferences or BuildConfig
+    val prefs = remember { context.getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE) }
+    val oldPrefs = remember { context.getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE) }
+
     fun getEffectiveKey(): String {
         val savedKey = prefs.getString("api_key", "")?.trim() ?: ""
         if (savedKey.isNotEmpty() && savedKey != "MY_GEMINI_API_KEY" && savedKey != "YOUR_API_KEY") {
             return savedKey
         }
-        val buildKey = try { com.example.BuildConfig.GEMINI_API_KEY.trim() } catch (e: Exception) { "" }
+        val oldSavedKey = oldPrefs.getString("api_key", "")?.trim() ?: ""
+        if (oldSavedKey.isNotEmpty() && oldSavedKey != "MY_GEMINI_API_KEY" && oldSavedKey != "YOUR_API_KEY") {
+            return oldSavedKey
+        }
+        val buildKey = try { BuildConfig.GEMINI_API_KEY.trim() } catch (e: Exception) { "" }
         if (buildKey.isNotEmpty() && buildKey != "MY_GEMINI_API_KEY" && buildKey != "YOUR_API_KEY") {
             return buildKey
         }
@@ -113,11 +202,20 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
 
     var apiKey by remember { mutableStateOf(getEffectiveKey()) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
-    var zoyaState by remember { mutableStateOf(ZoyaForegroundService.currentState) }
+    var showVoiceDialog by remember { mutableStateOf(false) }
+    var jarvisState by remember { mutableStateOf(ZoyaForegroundService.currentState) }
     var serviceStarted by remember { mutableStateOf(ZoyaForegroundService.activeService != null) }
     var showMenu by remember { mutableStateOf(false) }
     var promptText by remember { mutableStateOf("") }
-    var isSmartUnlockEnabled by remember { mutableStateOf(prefs.getBoolean("smart_unlock_briefing", true)) }
+    var isSmartUnlockEnabled by remember {
+        mutableStateOf(prefs.getBoolean("smart_unlock_briefing", oldPrefs.getBoolean("smart_unlock_briefing", true)))
+    }
+    val currentVoiceId = remember {
+        mutableStateOf(prefs.getString("selected_voice", "Puck") ?: "Puck")
+    }
+    val userSalutation = remember {
+        mutableStateOf(prefs.getString("user_salutation", "Sir") ?: "Sir")
+    }
 
     val isKeyConfigured = apiKey.isNotEmpty() && apiKey != "MY_GEMINI_API_KEY" && apiKey != "YOUR_API_KEY"
 
@@ -129,7 +227,7 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
             ContextCompat.startForegroundService(context, intent)
             serviceStarted = true
         } else {
-            android.widget.Toast.makeText(context, "Microphone permission is required for voice assistant!", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, "Microphone permission required for J.A.R.V.I.S. neural link!", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -137,7 +235,7 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
         val hasMic = ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val hasContacts = ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val hasPhone = ContextCompat.checkSelfPermission(context, android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        
+
         if (hasMic && hasContacts && hasPhone) {
             val intent = Intent(context, ZoyaForegroundService::class.java)
             ContextCompat.startForegroundService(context, intent)
@@ -155,57 +253,129 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
 
     LaunchedEffect(Unit) {
         ZoyaForegroundService.onStateChange = { state ->
-            zoyaState = state
+            jarvisState = state
         }
     }
 
-    androidx.compose.material3.Scaffold(
+    Scaffold(
         topBar = {
-            androidx.compose.material3.TopAppBar(
-                title = { 
-                    Column {
-                        Text("Z.O.Y.A. AI", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, letterSpacing = 1.sp)
-                        Text(
-                            text = if (isKeyConfigured) "Gemini Live API Ready" else "API Key Needed", 
-                            color = if (isKeyConfigured) Color(0xFF69F0AE) else Color(0xFFFFAB40), 
-                            fontSize = 12.sp
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(
+                                    if (serviceStarted) JarvisCyanBright else Color.Gray,
+                                    CircleShape
+                                )
                         )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "J.A.R.V.I.S.",
+                                    color = JarvisCyanBright,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 20.sp,
+                                    letterSpacing = 2.sp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "MARK LXXXV",
+                                    color = JarvisGold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier
+                                        .background(JarvisGold.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isKeyConfigured) "● Neural Link Online • Voice: ${currentVoiceId.value}" else "⚠ API Key Configuration Needed",
+                                color = if (isKeyConfigured) JarvisCyanDim else JarvisGoldDim,
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 },
-                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 actions = {
-                    androidx.compose.material3.IconButton(
+                    // Voice quick button
+                    IconButton(
+                        onClick = onNavigateToVoice,
+                        modifier = Modifier
+                            .background(JarvisCyan.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                            .border(1.dp, JarvisCyan.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                    ) {
+                        Icon(Icons.Filled.RecordVoiceOver, contentDescription = "Change Voice", tint = JarvisCyanBright)
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    IconButton(
                         onClick = { showMenu = !showMenu },
                         modifier = Modifier
-                            .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
                     ) {
-                        Text("⚙", color = Color.White, fontSize = 20.sp)
+                        Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = Color.White)
                     }
-                    androidx.compose.material3.DropdownMenu(
+
+                    DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
                         modifier = Modifier
-                            .background(Color(0xFF1E1E2E).copy(alpha = 0.95f))
-                            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            .background(JarvisObsidianCard)
+                            .border(1.dp, JarvisCyan.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                     ) {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("💬 Live Logs & Chat", color = Color.White) },
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("🎙️ Voice & Persona Matrix (वॉयस बदलें)", color = Color.White)
+                                }
+                            },
+                            onClick = {
+                                showMenu = false
+                                onNavigateToVoice()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Chat, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("💻 Tactical Logs & Console", color = Color.White)
+                                }
+                            },
                             onClick = {
                                 showMenu = false
                                 onNavigateToChat()
                             }
                         )
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("🔑 API Key Settings", color = Color.White) },
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Key, contentDescription = null, tint = JarvisGold, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("🔑 Gemini API Key Setup", color = Color.White)
+                                }
+                            },
                             onClick = {
                                 showMenu = false
                                 showApiKeyDialog = true
                             }
                         )
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("⚡ Accessibility Settings (Auto-Click)", color = Color.White) },
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Security, contentDescription = null, tint = JarvisGreen, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("⚡ Accessibility Auto-Automation", color = Color.White)
+                                }
+                            },
                             onClick = {
                                 showMenu = false
                                 val intent = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -223,440 +393,575 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(Color(0xFF1A1A2E), Color(0xFF0F0F1A)),
-                        radius = 1500f
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            JarvisObsidian,
+                            Color(0xFF07101E),
+                            JarvisObsidian
+                        )
                     )
                 )
                 .padding(paddingValues),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(
-                        color = Color.White.copy(alpha = 0.05f),
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                    .padding(20.dp)
             ) {
-                // API status pill
+                // Top Tactical Status Bar
                 Row(
                     modifier = Modifier
-                        .clickable { showApiKeyDialog = true }
-                        .background(
-                            if (isKeyConfigured) Color(0xFF00E676).copy(alpha = 0.15f) else Color(0xFFFF9100).copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .border(
-                            1.dp,
-                            if (isKeyConfigured) Color(0xFF00E676).copy(alpha = 0.4f) else Color(0xFFFF9100).copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        .fillMaxWidth()
+                        .background(JarvisDeepBlue.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                        .border(1.dp, JarvisCyan.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (isKeyConfigured) "● API Connected" else "⚠ Set Gemini API Key",
-                        color = if (isKeyConfigured) Color(0xFF69F0AE) else Color(0xFFFFD180),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("⚙", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Box(
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        if (!serviceStarted) {
-                            startServiceWithPermissions()
-                        } else if (zoyaState == ZoyaState.IDLE) {
-                            val service = ZoyaForegroundService.activeService
-                            if (service != null) service.reconnectSession() else startServiceWithPermissions()
-                        }
-                    }
-                ) {
-                    ZoyaOrb(state = zoyaState)
-                }
-                
-                Spacer(modifier = Modifier.height(20.dp))
-
-                if (!serviceStarted) {
-                    Button(
-                        modifier = Modifier.testTag("start_zoya_button"),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF00E676).copy(alpha = 0.3f),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(24.dp),
-                        border = BorderStroke(1.5.dp, Color(0xFF00E676)),
-                        onClick = {
-                            startServiceWithPermissions()
-                        }
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "⚡ AI Open Karein (Start Zoya)", 
-                            fontWeight = FontWeight.Bold, 
-                            fontSize = 16.sp, 
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp)
+                            text = "SYS: ACTIVE",
+                            color = JarvisCyanBright,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "FREQ: 16.0 kHz PCM",
+                            color = JarvisCyanDim,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
                         )
                     }
                     
-                    if (!isKeyConfigured) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        TextButton(
-                            onClick = { showApiKeyDialog = true }
-                        ) {
-                            Text("🔑 Enter API Key Manually", color = Color(0xFF80D8FF), fontSize = 13.sp)
-                        }
-                    }
-                } else if (zoyaState == ZoyaState.IDLE) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .clickable { onNavigateToVoice() }
+                            .background(JarvisCyan.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text("VOICE: ${currentVoiceId.value.uppercase()}", color = JarvisGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.Filled.Tune, contentDescription = null, tint = JarvisGold, modifier = Modifier.size(12.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // The Central J.A.R.V.I.S. Arc Reactor
+                Box(
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            if (!serviceStarted) {
+                                startServiceWithPermissions()
+                            } else if (jarvisState == ZoyaState.IDLE) {
+                                val service = ZoyaForegroundService.activeService
+                                if (service != null) service.reconnectSession() else startServiceWithPermissions()
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    JarvisArcReactor(state = jarvisState)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // State Indicator Pill
+                Box(
+                    modifier = Modifier
+                        .background(
+                            when (jarvisState) {
+                                ZoyaState.SPEAKING -> JarvisGreen.copy(alpha = 0.2f)
+                                ZoyaState.LISTENING -> JarvisCyan.copy(alpha = 0.2f)
+                                ZoyaState.THINKING -> JarvisGold.copy(alpha = 0.2f)
+                                else -> Color.White.copy(alpha = 0.08f)
+                            },
+                            RoundedCornerShape(20.dp)
+                        )
+                        .border(
+                            1.dp,
+                            when (jarvisState) {
+                                ZoyaState.SPEAKING -> JarvisGreen
+                                ZoyaState.LISTENING -> JarvisCyanBright
+                                ZoyaState.THINKING -> JarvisGold
+                                else -> Color.White.copy(alpha = 0.2f)
+                            },
+                            RoundedCornerShape(20.dp)
+                        )
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = when (jarvisState) {
+                            ZoyaState.LISTENING -> "🎤 J.A.R.V.I.S. IS LISTENING • SPEAK NOW"
+                            ZoyaState.THINKING -> "⚡ PROCESSING QUANTUM ALGORITHMS..."
+                            ZoyaState.SPEAKING -> "🔊 J.A.R.V.I.S. TRANSMITTING AUDIO..."
+                            else -> if (serviceStarted) "● CORE IDLE • READY FOR COMMANDS" else "○ J.A.R.V.I.S. CORE OFFLINE • TAP TO ENGAGE"
+                        },
+                        color = when (jarvisState) {
+                            ZoyaState.SPEAKING -> JarvisGreen
+                            ZoyaState.LISTENING -> JarvisCyanBright
+                            ZoyaState.THINKING -> JarvisGold
+                            else -> JarvisTextGlow
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Primary Power Action Buttons
+                if (!serviceStarted) {
+                    Button(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("start_jarvis_button"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = JarvisCyan.copy(alpha = 0.25f),
+                            contentColor = JarvisCyanBright
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, JarvisCyanBright),
+                        onClick = { startServiceWithPermissions() }
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = JarvisCyanBright)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "INITIALIZE J.A.R.V.I.S. (जार्विस शुरू करें)",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Button(
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF80D8FF).copy(alpha = 0.25f),
-                                contentColor = Color.White
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = JarvisCyan.copy(alpha = 0.2f),
+                                contentColor = JarvisCyanBright
                             ),
-                            shape = RoundedCornerShape(24.dp),
-                            border = BorderStroke(1.dp, Color(0xFF80D8FF)),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, JarvisCyan),
                             onClick = {
                                 val service = ZoyaForegroundService.activeService
-                                if (service != null) {
-                                    service.reconnectSession()
-                                } else {
-                                    startServiceWithPermissions()
-                                }
+                                if (service != null) service.reconnectSession() else startServiceWithPermissions()
                             }
                         ) {
-                            Text("🔄 Reconnect AI", fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.padding(vertical = 4.dp, horizontal = 10.dp))
+                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = JarvisCyanBright, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Reconnect Core", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                        
+
                         Button(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = JarvisRed.copy(alpha = 0.2f),
+                                contentColor = Color(0xFFFF8A80)
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, JarvisRed.copy(alpha = 0.6f)),
                             onClick = {
                                 val intent = Intent(context, ZoyaForegroundService::class.java)
                                 context.stopService(intent)
                                 serviceStarted = false
-                            },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE53935).copy(alpha = 0.25f),
-                                contentColor = Color(0xFFEF9A9A)
-                            ),
-                            border = BorderStroke(1.dp, Color(0xFFE53935).copy(alpha = 0.4f)),
-                            shape = RoundedCornerShape(24.dp)
+                            }
                         ) {
-                            Text("Stop AI", fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.padding(vertical = 4.dp, horizontal = 10.dp))
+                            Icon(Icons.Filled.Stop, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Power Down", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                } else {
-                    Text(
-                        text = when (zoyaState) {
-                            ZoyaState.LISTENING -> "🎤 Zoya is Listening (Boliyen)..."
-                            ZoyaState.THINKING -> "🧠 Processing Request..."
-                            ZoyaState.SPEAKING -> "🔊 Zoya Speaking..."
-                            else -> "⚡ AI Active"
-                        },
-                        color = Color.White.copy(alpha = 0.95f),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp,
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Voice Changer Shortcut Banner
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToVoice() },
+                    colors = CardDefaults.cardColors(containerColor = JarvisDeepBlue.copy(alpha = 0.8f)),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.4f))
+                ) {
+                    Row(
                         modifier = Modifier
-                            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 18.dp, vertical = 8.dp)
-                    )
-                    
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Quick prompt buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(
-                            "🔦 Flashlight" to "Turn on torch",
-                            "🔋 Battery" to "What is my battery percentage?",
-                            "▶ YouTube" to "Open YouTube"
-                        ).forEach { (label, command) ->
-                            Text(
-                                text = label,
-                                color = Color(0xFF80D8FF),
-                                fontSize = 12.sp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .background(Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color(0xFF80D8FF).copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        ZoyaForegroundService.activeService?.sendTextMessage(command)
-                                    }
-                                    .padding(vertical = 6.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Quick text prompt field when active
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextField(
-                            value = promptText,
-                            onValueChange = { promptText = it },
-                            placeholder = { Text("Command likhein...", fontSize = 13.sp) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(16.dp)),
-                            colors = androidx.compose.material3.TextFieldDefaults.colors(
-                                focusedContainerColor = Color(0xFF1E1E2E),
-                                unfocusedContainerColor = Color(0xFF1E1E2E).copy(alpha = 0.8f),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
-                            ),
-                            singleLine = true
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Button(
-                            onClick = {
-                                if (promptText.isNotBlank()) {
-                                    ZoyaForegroundService.activeService?.sendTextMessage(promptText.trim())
-                                    promptText = ""
-                                }
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF00E5FF)
-                            )
-                        ) {
-                            Text("Send", color = Color.Black, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    
-                    Button(
-                        onClick = {
-                            val intent = Intent(context, ZoyaForegroundService::class.java)
-                            context.stopService(intent)
-                            serviceStarted = false
-                        },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFE53935).copy(alpha = 0.2f),
-                            contentColor = Color(0xFFEF9A9A)
-                        ),
-                        border = BorderStroke(1.dp, Color(0xFFE53935).copy(alpha = 0.3f)),
-                        shape = RoundedCornerShape(24.dp)
-                    ) {
-                        Text("Disconnect", fontWeight = FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // --- 24/7 Always Active & Wake Word Card ---
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF00E676).copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-                        .border(1.dp, Color(0xFF00E676).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                        .padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("🎙️", fontSize = 20.sp)
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "24 घंटे एक्टिव • वेक वर्ड 'ज़ोया' (Zoya)",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                "24/7 Background Wake Word Detection",
-                                color = Color(0xFF00E676),
-                                fontSize = 10.sp
-                            )
-                        }
-                        Text(
-                            text = if (serviceStarted) "● 24/7 Active" else "○ Off",
-                            color = if (serviceStarted) Color(0xFF00E676) else Color.Gray,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier
-                                .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "✨ एक बार चालू करने पर ज़ोया 24 घंटे बैकग्राउंड में तैयार रहेगी।\n🤫 जब आप दूसरों से बात करेंगे तब ज़ोया चुप रहेगी, लेकिन जैसे ही आप 'ज़ोया' (Zoya) नाम लेंगे, वह तुरंत जवाब देगी!",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // --- Smart Unlock Executive Briefing Card ---
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(20.dp))
-                        .border(1.dp, Color(0xFF80D8FF).copy(alpha = 0.25f), RoundedCornerShape(20.dp))
-                        .padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                            .fillMaxWidth()
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🔓", fontSize = 18.sp)
-                            Spacer(modifier = Modifier.size(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(JarvisCyan.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = JarvisCyanBright)
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    "स्मार्ट अनलॉक एग्जीक्यूटिव ब्रीफिंग",
+                                    "JARVIS Voice Matrix (वॉयस चेंज)",
                                     color = Color.White,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
                                 )
                                 Text(
-                                    "Smart Unlock Executive Briefing",
-                                    color = Color(0xFF80D8FF),
-                                    fontSize = 10.sp
+                                    "Active: ${JARVIS_VOICE_LIST.find { it.id == currentVoiceId.value }?.name ?: currentVoiceId.value}",
+                                    color = JarvisGold,
+                                    fontSize = 12.sp
                                 )
                             }
                         }
-                        Switch(
-                            checked = isSmartUnlockEnabled,
-                            onCheckedChange = {
-                                isSmartUnlockEnabled = it
-                                prefs.edit().putBoolean("smart_unlock_briefing", it).apply()
-                                android.widget.Toast.makeText(
-                                    context,
-                                    if (it) "स्मार्ट अनलॉक ब्रीफिंग चालू (Enabled)" else "स्मार्ट अनलॉक ब्रीफिंग बंद (Disabled)",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFF00E676),
-                                checkedTrackColor = Color(0xFF00E676).copy(alpha = 0.3f),
-                                uncheckedThumbColor = Color.LightGray,
-                                uncheckedTrackColor = Color.White.copy(alpha = 0.1f)
-                            )
-                        )
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "📱 जब भी आप स्क्रीन को लॉक से अनलॉक करेंगे, जोया तुरंत आपको टाइम, बैटरी स्टेटस और रेडीनेस की वॉयस ब्रीफिंग देगी।",
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
                         Button(
+                            onClick = onNavigateToVoice,
+                            colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan.copy(alpha = 0.25f)),
+                            border = BorderStroke(1.dp, JarvisCyan),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Change", color = JarvisCyanBright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Tactical Command Direct Prompt
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            "TACTICAL COMMAND PROTOCOL",
+                            color = JarvisCyanDim,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Quick Chips
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                "🔦 Flashlight" to "Turn on torch",
+                                "🔋 Power Matrix" to "What is my battery level?",
+                                "⏰ 7 AM Alarm" to "Set alarm for 7:00 AM",
+                                "⏱️ 10m Timer" to "Set a timer for 10 minutes",
+                                "▶ AC/DC Music" to "Play AC DC on YouTube",
+                                "⚡ Who Made You?" to "Tumhe kisne banaya hai?"
+                            ).forEach { (label, command) ->
+                                Box(
+                                    modifier = Modifier
+                                        .background(JarvisDeepBlue, RoundedCornerShape(8.dp))
+                                        .border(1.dp, JarvisCyan.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            if (!serviceStarted) {
+                                                startServiceWithPermissions()
+                                            }
+                                            ZoyaForegroundService.activeService?.sendTextMessage(command)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(label, color = JarvisTextGlow, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = promptText,
+                                onValueChange = { promptText = it },
+                                placeholder = { Text("Enter tactical command...", fontSize = 12.sp, color = Color.Gray) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = JarvisDeepBlue,
+                                    unfocusedContainerColor = JarvisDeepBlue,
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    focusedIndicatorColor = JarvisCyan,
+                                    unfocusedIndicatorColor = Color.White.copy(alpha = 0.2f)
+                                ),
+                                singleLine = true
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    if (promptText.isNotBlank()) {
+                                        if (!serviceStarted) startServiceWithPermissions()
+                                        ZoyaForegroundService.activeService?.sendTextMessage(promptText.trim())
+                                        promptText = ""
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan)
+                            ) {
+                                Icon(Icons.Filled.Send, contentDescription = "Send", tint = Color.Black)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // In-App Mobile Automation HUD (Accessibility Engine)
+                val isAccessibilityActive = ZoyaAccessibilityService.isServiceActive()
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, if (isAccessibilityActive) JarvisCyan.copy(alpha = 0.4f) else JarvisGold.copy(alpha = 0.5f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Filled.TouchApp,
+                                    contentDescription = null,
+                                    tint = if (isAccessibilityActive) JarvisCyanBright else JarvisGold,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        "In-App Full Automation (ऑटोमेशन)",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        if (isAccessibilityActive) "Accessibility Service Active (पूर्ण नियंत्रण सक्षम)" else "Enable Accessibility for in-app clicks & typing",
+                                        color = if (isAccessibilityActive) JarvisGreen else JarvisGold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            if (!isAccessibilityActive) {
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        context.startActivity(intent)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = JarvisGold.copy(alpha = 0.2f)),
+                                    border = BorderStroke(1.dp, JarvisGold),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Enable", color = JarvisGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = "Active", tint = JarvisGreen, modifier = Modifier.size(20.dp))
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // In-App Action Quick Test Chips
+                        Text(
+                            "IN-APP ACTIONS (एप्स के अंदर कंट्रोल):",
+                            color = JarvisCyanDim,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                "▶ Auto-Play YouTube" to "YouTube par koi gaana chalao aur automatically play karo",
+                                "💬 WhatsApp Message" to "WhatsApp par message type karke auto send karo",
+                                "📜 Scroll Down" to "Niche scroll karo",
+                                "🔍 Read Screen" to "Screen par kya likha hai padh kar batao",
+                                "⬅ Back Navigation" to "Back jao",
+                                "🏠 Home Screen" to "Home screen par jao"
+                            ).forEach { (label, command) ->
+                                Box(
+                                    modifier = Modifier
+                                        .background(JarvisDeepBlue, RoundedCornerShape(8.dp))
+                                        .border(1.dp, JarvisCyan.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            if (!serviceStarted) {
+                                                startServiceWithPermissions()
+                                            }
+                                            ZoyaForegroundService.activeService?.sendTextMessage(command)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                  ) {
+                                    Text(label, color = JarvisTextGlow, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.25f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Security, contentDescription = null, tint = JarvisGold, modifier = Modifier.size(22.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        "Smart Unlock Tactical Briefing",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        "फोन अनलॉक करते ही जार्विस वॉयस ब्रीफिंग देगा",
+                                        color = JarvisCyanDim,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = isSmartUnlockEnabled,
+                                onCheckedChange = {
+                                    isSmartUnlockEnabled = it
+                                    prefs.edit().putBoolean("smart_unlock_briefing", it).apply()
+                                    oldPrefs.edit().putBoolean("smart_unlock_briefing", it).apply()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = JarvisCyanBright,
+                                    checkedTrackColor = JarvisCyan.copy(alpha = 0.3f),
+                                    uncheckedThumbColor = Color.Gray,
+                                    uncheckedTrackColor = Color.White.copy(alpha = 0.1f)
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 if (!serviceStarted) {
                                     val intent = Intent(context, ZoyaForegroundService::class.java)
                                     ContextCompat.startForegroundService(context, intent)
                                     serviceStarted = true
-                                    android.widget.Toast.makeText(context, "Zoya चालू हो रही है... ब्रीफिंग शुरू हो रही है", android.widget.Toast.LENGTH_SHORT).show()
-                                    // Trigger shortly after starting
+                                    android.widget.Toast.makeText(context, "J.A.R.V.I.S. Core Online... Briefing Initializing", android.widget.Toast.LENGTH_SHORT).show()
                                     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                        kotlinx.coroutines.delay(1000)
+                                        delay(1200)
                                         ZoyaForegroundService.activeService?.triggerExecutiveBriefing(forced = true)
                                     }
                                 } else {
-                                    android.widget.Toast.makeText(context, "🔊 ब्रीफिंग चल रही है...", android.widget.Toast.LENGTH_SHORT).show()
                                     ZoyaForegroundService.activeService?.triggerExecutiveBriefing(forced = true)
                                 }
                             },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF80D8FF).copy(alpha = 0.2f),
-                                contentColor = Color(0xFF80D8FF)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = JarvisCyan.copy(alpha = 0.15f),
+                                contentColor = JarvisCyanBright
                             ),
-                            border = BorderStroke(1.dp, Color(0xFF80D8FF).copy(alpha = 0.4f)),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("🔊 टेस्ट ब्रीफिंग (Test Now)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = JarvisCyanBright, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("🔊 Test Executive Briefing (ब्रीफिंग टेस्ट)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-
-                        Text(
-                            text = if (serviceStarted && isSmartUnlockEnabled) "● Active" else "○ Inactive",
-                            color = if (serviceStarted && isSmartUnlockEnabled) Color(0xFF00E676) else Color.Gray,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
-    }    
+    }
+
     if (showApiKeyDialog) {
         var tempKey by remember { mutableStateOf(apiKey) }
         AlertDialog(
             onDismissRequest = { showApiKeyDialog = false },
-            title = { Text("Gemini API Key Setup") },
+            containerColor = JarvisObsidianCard,
+            title = {
+                Text("Gemini API Key Configuration", color = JarvisCyanBright, fontWeight = FontWeight.Bold)
+            },
             text = {
                 Column {
-                    Text("Apna Gemini API Key paste karein ya AI Studio Secrets me configure karein:")
+                    Text(
+                        "Paste your Google Gemini API key to power J.A.R.V.I.S. Live voice interactions:",
+                        color = JarvisTextGlow,
+                        fontSize = 13.sp
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
                     TextField(
                         value = tempKey,
                         onValueChange = { tempKey = it },
                         placeholder = { Text("AIzaSy...") },
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = JarvisDeepBlue,
+                            unfocusedContainerColor = JarvisDeepBlue,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
                         trailingIcon = {
                             if (tempKey.isNotEmpty()) {
-                                androidx.compose.material3.IconButton(onClick = { tempKey = "" }) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = Icons.Filled.Clear,
-                                        contentDescription = "Clear text"
-                                    )
+                                IconButton(onClick = { tempKey = "" }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = Color.Gray)
                                 }
                             }
                         }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "🔗 Free Gemini API Key yahan se generate karein",
-                        color = Color(0xFF00B0FF),
+                        text = "🔗 Free Gemini API Key generate karein (Google AI Studio)",
+                        color = JarvisCyanBright,
                         fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                         modifier = Modifier.clickable {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey"))
                             context.startActivity(intent)
@@ -665,20 +970,22 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         val cleaned = tempKey.trim()
                         prefs.edit().putString("api_key", cleaned).apply()
+                        oldPrefs.edit().putString("api_key", cleaned).apply()
                         apiKey = cleaned
                         showApiKeyDialog = false
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan)
                 ) {
-                    Text("Save & Apply")
+                    Text("Save & Apply", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showApiKeyDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = Color.Gray)
                 }
             }
         )
@@ -686,248 +993,642 @@ fun HomeScreen(onNavigateToChat: () -> Unit) {
 }
 
 @Composable
-fun ZoyaOrb(state: ZoyaState) {
-    val radiusScale = remember { Animatable(1f) }
-    val glowAlpha = remember { Animatable(0.5f) }
-    val rotateAngle = remember { Animatable(0f) }
-    
-    // Ring rotations
-    val ring1Angle = remember { Animatable(0f) }
-    val ring2Angle = remember { Animatable(120f) }
-    val ring3Angle = remember { Animatable(240f) }
-    val ring4Angle = remember { Animatable(45f) }
+fun JarvisVoiceChangerScreen(
+    onNavigateBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE) }
+    val oldPrefs = remember { context.getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE) }
+
+    var selectedVoice by remember {
+        mutableStateOf(prefs.getString("selected_voice", oldPrefs.getString("selected_voice", "Puck")) ?: "Puck")
+    }
+    var voicePitch by remember {
+        mutableFloatStateOf(prefs.getFloat("voice_pitch", oldPrefs.getFloat("voice_pitch", 1.0f)))
+    }
+    var voiceSpeed by remember {
+        mutableFloatStateOf(prefs.getFloat("voice_speed", oldPrefs.getFloat("voice_speed", 1.0f)))
+    }
+    var userSalutation by remember {
+        mutableStateOf(prefs.getString("user_salutation", "Sir") ?: "Sir")
+    }
+
+    fun saveAndApplyVoice(voice: String, pitch: Float, speed: Float, salutation: String) {
+        prefs.edit()
+            .putString("selected_voice", voice)
+            .putFloat("voice_pitch", pitch)
+            .putFloat("voice_speed", speed)
+            .putString("user_salutation", salutation)
+            .apply()
+
+        oldPrefs.edit()
+            .putString("selected_voice", voice)
+            .putFloat("voice_pitch", pitch)
+            .putFloat("voice_speed", speed)
+            .putString("user_salutation", salutation)
+            .apply()
+
+        ZoyaForegroundService.activeService?.applyVoiceSettings(pitch, speed)
+    }
+
+    fun testSpokenSample(voice: String, pitch: Float, speed: Float, salutation: String) {
+        val testText = when (voice) {
+            "Puck" -> "At your service, $salutation. J.A.R.V.I.S. core is fully online. All protocols operational."
+            "Charon" -> "Command acknowledged, $salutation. Sub-zero tactical matrix armed and listening."
+            "Kore" -> "Quantum analytics initialized, $salutation. Ready to assist with maximum precision."
+            "Fenrir" -> "Titan defense protocol active, $salutation. Heavy systems nominal."
+            "Aoede" -> "F.R.I.D.A.Y. online, $salutation. All audio frequencies calibrated and ready."
+            else -> "At your service, $salutation. J.A.R.V.I.S. online."
+        }
+
+        val service = ZoyaForegroundService.activeService
+        if (service != null) {
+            service.applyVoiceSettings(pitch, speed)
+            service.speakViaTts(testText)
+        } else {
+            // Start service and speak
+            val intent = Intent(context, ZoyaForegroundService::class.java)
+            ContextCompat.startForegroundService(context, intent)
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                delay(800)
+                ZoyaForegroundService.activeService?.applyVoiceSettings(pitch, speed)
+                ZoyaForegroundService.activeService?.speakViaTts(testText)
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = JarvisObsidian,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Button(
+                    onClick = onNavigateBack,
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisDeepBlue),
+                    border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("← Back", color = JarvisCyanBright)
+                }
+
+                Text(
+                    text = "VOICE MATRIX",
+                    color = JarvisCyanBright,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    letterSpacing = 2.sp
+                )
+
+                Button(
+                    onClick = {
+                        saveAndApplyVoice(selectedVoice, voicePitch, voiceSpeed, userSalutation)
+                        // Reconnect active session if open so new voice takes effect in Gemini Live
+                        ZoyaForegroundService.activeService?.reconnectSession()
+                        android.widget.Toast.makeText(context, "Voice Matrix Updated to $selectedVoice!", android.widget.Toast.LENGTH_SHORT).show()
+                        onNavigateBack()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Apply", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
+            // Header banner
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = JarvisDeepBlue.copy(alpha = 0.6f)),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.3f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = JarvisCyanBright, modifier = Modifier.size(32.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            "AI Persona & Voice Selector (वॉयस चुनें)",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            "Choose your preferred J.A.R.V.I.S. voice model & acoustic tuning",
+                            color = JarvisCyanDim,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                "AVAILABLE AI VOICES",
+                color = JarvisGold,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                letterSpacing = 1.5.sp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            JARVIS_VOICE_LIST.forEach { voice ->
+                val isSelected = selectedVoice == voice.id
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clickable {
+                            selectedVoice = voice.id
+                            voicePitch = voice.defaultPitch
+                            voiceSpeed = voice.defaultSpeed
+                            saveAndApplyVoice(voice.id, voice.defaultPitch, voice.defaultSpeed, userSalutation)
+                        },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isSelected) JarvisDeepBlue else JarvisObsidianCard
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(
+                        if (isSelected) 2.dp else 1.dp,
+                        if (isSelected) JarvisCyanBright else Color.White.copy(alpha = 0.1f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    voice.name,
+                                    color = if (isSelected) JarvisCyanBright else Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    voice.style,
+                                    color = JarvisGold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .background(JarvisGold.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                voice.description,
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 11.sp
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                selectedVoice = voice.id
+                                saveAndApplyVoice(voice.id, voicePitch, voiceSpeed, userSalutation)
+                                testSpokenSample(voice.id, voicePitch, voiceSpeed, userSalutation)
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSelected) JarvisCyan else JarvisCyan.copy(alpha = 0.15f),
+                                contentColor = if (isSelected) Color.Black else JarvisCyanBright
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Test", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // User Title / Salutation Section
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        "AI SALUTATION / TITLE (जार्विस आपको क्या बुलाए)",
+                        color = JarvisCyanDim,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("Sir", "Boss", "Mr. Stark", "Madam", "Commander").forEach { title ->
+                            val isTitleSelected = userSalutation == title
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(
+                                        if (isTitleSelected) JarvisCyan.copy(alpha = 0.25f) else JarvisDeepBlue,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isTitleSelected) JarvisCyanBright else Color.White.copy(alpha = 0.15f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        userSalutation = title
+                                        saveAndApplyVoice(selectedVoice, voicePitch, voiceSpeed, title)
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    title,
+                                    color = if (isTitleSelected) JarvisCyanBright else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Voice Pitch & Speed Fine-Tuning
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        "ACOUSTIC FREQUENCY FINE-TUNING",
+                        color = JarvisCyanDim,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Pitch
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Voice Pitch: ${String.format("%.2f", voicePitch)}x", color = Color.White, fontSize = 12.sp)
+                        Text(if (voicePitch < 1.0f) "Deep" else if (voicePitch > 1.0f) "Crisp" else "Standard", color = JarvisGold, fontSize = 11.sp)
+                    }
+                    Slider(
+                        value = voicePitch,
+                        onValueChange = {
+                            voicePitch = it
+                            saveAndApplyVoice(selectedVoice, it, voiceSpeed, userSalutation)
+                        },
+                        valueRange = 0.75f..1.35f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = JarvisCyanBright,
+                            activeTrackColor = JarvisCyan,
+                            inactiveTrackColor = JarvisDeepBlue
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Speed
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Speech Cadence: ${String.format("%.2f", voiceSpeed)}x", color = Color.White, fontSize = 12.sp)
+                        Text(if (voiceSpeed < 1.0f) "Deliberate" else if (voiceSpeed > 1.0f) "Rapid" else "Standard", color = JarvisGold, fontSize = 11.sp)
+                    }
+                    Slider(
+                        value = voiceSpeed,
+                        onValueChange = {
+                            voiceSpeed = it
+                            saveAndApplyVoice(selectedVoice, voicePitch, it, userSalutation)
+                        },
+                        valueRange = 0.8f..1.3f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = JarvisCyanBright,
+                            activeTrackColor = JarvisCyan,
+                            inactiveTrackColor = JarvisDeepBlue
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            testSpokenSample(selectedVoice, voicePitch, voiceSpeed, userSalutation)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan.copy(alpha = 0.2f)),
+                        border = BorderStroke(1.dp, JarvisCyan)
+                    ) {
+                        Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = JarvisCyanBright)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Sample Live Voice Tuning", color = JarvisCyanBright, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(30.dp))
+        }
+    }
+}
+
+@Composable
+fun JarvisArcReactor(state: ZoyaState) {
+    val corePulse = remember { Animatable(1f) }
+    val outerRingAngle = remember { Animatable(0f) }
+    val innerRingAngle = remember { Animatable(0f) }
+    val segmentedArcAngle = remember { Animatable(0f) }
+    val fluxAlpha = remember { Animatable(0.5f) }
 
     LaunchedEffect(state) {
         when (state) {
             ZoyaState.IDLE -> {
-                radiusScale.animateTo(1f, animationSpec = tween(1000))
-                glowAlpha.animateTo(
-                    targetValue = 0.4f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(2500, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    )
+                corePulse.animateTo(1f, tween(1000))
+                fluxAlpha.animateTo(
+                    0.5f,
+                    infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse)
                 )
             }
             ZoyaState.LISTENING -> {
-                radiusScale.animateTo(1.1f, animationSpec = tween(500))
-                glowAlpha.animateTo(
-                    targetValue = 0.8f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(800, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    )
+                corePulse.animateTo(1.15f, tween(500))
+                fluxAlpha.animateTo(
+                    0.9f,
+                    infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse)
                 )
             }
             ZoyaState.THINKING -> {
-                radiusScale.animateTo(1.05f, animationSpec = tween(400))
-                glowAlpha.animateTo(
-                    targetValue = 0.6f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(1200, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    )
+                corePulse.animateTo(1.08f, tween(400))
+                fluxAlpha.animateTo(
+                    0.75f,
+                    infiniteRepeatable(tween(400, easing = FastOutSlowInEasing), RepeatMode.Reverse)
                 )
             }
             ZoyaState.SPEAKING -> {
-                radiusScale.animateTo(1.2f, animationSpec = tween(200))
-                glowAlpha.animateTo(
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(300, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    )
+                corePulse.animateTo(1.22f, tween(250))
+                fluxAlpha.animateTo(
+                    1.0f,
+                    infiniteRepeatable(tween(300, easing = FastOutSlowInEasing), RepeatMode.Reverse)
                 )
             }
         }
     }
 
-    // Continuous rotation for rings
     LaunchedEffect(Unit) {
         launch {
-            ring1Angle.animateTo(
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(6000, easing = androidx.compose.animation.core.LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
+            outerRingAngle.animateTo(
+                360f,
+                infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart)
             )
         }
         launch {
-            ring2Angle.animateTo(
-                targetValue = 360f + 120f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(7000, easing = androidx.compose.animation.core.LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
+            innerRingAngle.animateTo(
+                -360f,
+                infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart)
             )
         }
         launch {
-            ring3Angle.animateTo(
-                targetValue = 360f + 240f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(5500, easing = androidx.compose.animation.core.LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
+            segmentedArcAngle.animateTo(
+                360f,
+                infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Restart)
             )
         }
-        launch {
-            ring4Angle.animateTo(
-                targetValue = -360f + 45f, // reverse rotation
-                animationSpec = infiniteRepeatable(
-                    animation = tween(8000, easing = androidx.compose.animation.core.LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
-            )
-        }
+    }
+
+    val speedMult = when (state) {
+        ZoyaState.SPEAKING -> 2.2f
+        ZoyaState.THINKING -> 1.8f
+        ZoyaState.LISTENING -> 1.4f
+        else -> 1.0f
     }
 
     Box(
-        modifier = Modifier.size(280.dp),
+        modifier = Modifier.size(300.dp),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val baseRadius = size.minDimension / 4f
-            val currentRadius = baseRadius * radiusScale.value
-            
-            // Core colors based on state
-            val coreInnerColor = when (state) {
-                ZoyaState.IDLE -> Color(0xFF80D8FF)
-                ZoyaState.LISTENING -> Color(0xFFB388FF)
-                ZoyaState.THINKING -> Color(0xFFFFD180)
-                ZoyaState.SPEAKING -> Color(0xFF69F0AE)
-                else -> Color.LightGray
+            val centerOffset = center
+            val baseRadius = size.minDimension / 2.6f
+            val currentRadius = baseRadius * corePulse.value
+
+            val primaryColor = when (state) {
+                ZoyaState.SPEAKING -> JarvisGreen
+                ZoyaState.LISTENING -> JarvisCyanBright
+                ZoyaState.THINKING -> JarvisGold
+                else -> JarvisCyan
             }
-            
-            val coreOuterColor = when (state) {
-                ZoyaState.IDLE -> Color(0xFF00B0FF)
-                ZoyaState.LISTENING -> Color(0xFF651FFF)
+
+            val secondaryColor = when (state) {
+                ZoyaState.SPEAKING -> Color(0xFF00B0FF)
+                ZoyaState.LISTENING -> JarvisElectricBlue
                 ZoyaState.THINKING -> Color(0xFFFF9100)
-                ZoyaState.SPEAKING -> Color(0xFF00E676)
-                else -> Color.Gray
+                else -> JarvisCyanDim
             }
 
-            // 1. Ambient Background Glow
+            // 1. Ambient Background Radiation Glow
             drawCircle(
-                brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                    colors = listOf(coreOuterColor.copy(alpha = glowAlpha.value * 0.5f), Color.Transparent),
-                    center = center,
-                    radius = currentRadius * 2.5f
-                ),
-                radius = currentRadius * 2.5f
-            )
-
-            // 2. The Glass Sphere (Core)
-            drawCircle(
-                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                brush = Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.9f),
-                        coreInnerColor.copy(alpha = 0.8f),
-                        coreOuterColor.copy(alpha = 0.9f),
-                        Color.Black.copy(alpha = 0.5f)
+                        primaryColor.copy(alpha = fluxAlpha.value * 0.45f),
+                        secondaryColor.copy(alpha = fluxAlpha.value * 0.15f),
+                        Color.Transparent
                     ),
-                    center = androidx.compose.ui.geometry.Offset(center.x - currentRadius * 0.3f, center.y - currentRadius * 0.3f),
-                    radius = currentRadius * 1.2f
+                    center = centerOffset,
+                    radius = currentRadius * 1.8f
                 ),
-                radius = currentRadius
-            )
-            
-            // Inner Core Highlight for 3D effect
-            drawCircle(
-                color = Color.White.copy(alpha = 0.4f),
-                center = androidx.compose.ui.geometry.Offset(center.x - currentRadius * 0.4f, center.y - currentRadius * 0.4f),
-                radius = currentRadius * 0.3f
+                radius = currentRadius * 1.8f
             )
 
-            // 3. Neon Orbital Rings
-            val ringRadiusX = currentRadius * 1.8f
-            val ringRadiusY = currentRadius * 0.6f
-            
-            // Helper function to draw a 3D-ish ring
-            fun drawNeonRing(angle: Float, startColor: Color, endColor: Color, strokeWidth: Float) {
-                rotate(angle, center) {
-                    drawOval(
-                        brush = androidx.compose.ui.graphics.Brush.sweepGradient(
-                            colors = listOf(startColor, endColor, startColor, Color.Transparent, startColor),
-                            center = center
-                        ),
-                        topLeft = androidx.compose.ui.geometry.Offset(center.x - ringRadiusX, center.y - ringRadiusY),
-                        size = androidx.compose.ui.geometry.Size(ringRadiusX * 2, ringRadiusY * 2),
-                        style = Stroke(width = strokeWidth)
-                    )
-                    // Glow for the ring
-                    drawOval(
-                        color = startColor.copy(alpha = 0.3f),
-                        topLeft = androidx.compose.ui.geometry.Offset(center.x - ringRadiusX, center.y - ringRadiusY),
-                        size = androidx.compose.ui.geometry.Size(ringRadiusX * 2, ringRadiusY * 2),
-                        style = Stroke(width = strokeWidth * 3)
+            // 2. Outer Technical HUD Ring with Degrees & Tick Marks
+            rotate(outerRingAngle.value * speedMult, centerOffset) {
+                drawCircle(
+                    color = primaryColor.copy(alpha = 0.35f),
+                    radius = currentRadius * 1.35f,
+                    style = Stroke(width = 1.5f)
+                )
+
+                // 24 Tactical ticks along circumference
+                val tickRadius = currentRadius * 1.35f
+                for (i in 0 until 24) {
+                    val angleRad = Math.toRadians((i * 15).toDouble())
+                    val isMajor = i % 6 == 0
+                    val tickLen = if (isMajor) 12f else 6f
+                    val startX = (centerOffset.x + (tickRadius - tickLen) * cos(angleRad)).toFloat()
+                    val startY = (centerOffset.y + (tickRadius - tickLen) * sin(angleRad)).toFloat()
+                    val endX = (centerOffset.x + tickRadius * cos(angleRad)).toFloat()
+                    val endY = (centerOffset.y + tickRadius * sin(angleRad)).toFloat()
+
+                    drawLine(
+                        color = if (isMajor) JarvisGold else primaryColor.copy(alpha = 0.6f),
+                        start = Offset(startX, startY),
+                        end = Offset(endX, endY),
+                        strokeWidth = if (isMajor) 2.5f else 1.2f
                     )
                 }
             }
 
-            // Draw Rings
-            val speedMultiplier = if (state == ZoyaState.THINKING || state == ZoyaState.SPEAKING) 2f else 1f
-            
-            // Red/Pink Ring
-            drawNeonRing(ring1Angle.value * speedMultiplier, Color(0xFFFF1744), Color(0xFFD50000), 4f)
-            
-            // Green/Yellow Ring
-            drawNeonRing(ring2Angle.value * speedMultiplier, Color(0xFF00E676), Color(0xFF76FF03), 4f)
-            
-            // Blue/Cyan Ring
-            drawNeonRing(ring3Angle.value * speedMultiplier, Color(0xFF00E5FF), Color(0xFF2979FF), 4f)
-            
-            // Outer subtle glass ring
-            drawNeonRing(ring4Angle.value * speedMultiplier, Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.1f), 2f)
-            
-            // 4. Outer Glass Dome Reflection
+            // 3. Middle Counter-Rotating Segmented Arcs
+            rotate(innerRingAngle.value * speedMult, centerOffset) {
+                val arcRadius = currentRadius * 1.18f
+                for (i in 0 until 4) {
+                    val startAngle = i * 90f + 10f
+                    drawArc(
+                        color = primaryColor.copy(alpha = 0.8f),
+                        startAngle = startAngle,
+                        sweepAngle = 70f,
+                        useCenter = false,
+                        topLeft = Offset(centerOffset.x - arcRadius, centerOffset.y - arcRadius),
+                        size = Size(arcRadius * 2, arcRadius * 2),
+                        style = Stroke(width = 4f, cap = StrokeCap.Round)
+                    )
+                }
+            }
+
+            // 4. Stark 10-Node Power Generator Coils
+            rotate(segmentedArcAngle.value * speedMult, centerOffset) {
+                val coilRadius = currentRadius * 0.95f
+                for (i in 0 until 10) {
+                    val angleRad = Math.toRadians((i * 36).toDouble())
+                    val nodeX = (centerOffset.x + coilRadius * cos(angleRad)).toFloat()
+                    val nodeY = (centerOffset.y + coilRadius * sin(angleRad)).toFloat()
+
+                    // Copper / Gold Node
+                    drawCircle(
+                        color = JarvisGold,
+                        center = Offset(nodeX, nodeY),
+                        radius = 4.5f
+                    )
+
+                    // Node Energy Beam to Core
+                    drawLine(
+                        color = primaryColor.copy(alpha = 0.4f),
+                        start = Offset(nodeX, nodeY),
+                        end = centerOffset,
+                        strokeWidth = 1.2f
+                    )
+                }
+            }
+
+            // 5. Heavy Armored Inner Ring
             drawCircle(
-                brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.15f), Color.White.copy(alpha = 0.3f)),
-                    center = center,
-                    radius = currentRadius * 2.2f
+                color = JarvisDeepBlue,
+                radius = currentRadius * 0.78f
+            )
+            drawCircle(
+                color = primaryColor,
+                radius = currentRadius * 0.78f,
+                style = Stroke(width = 3.5f)
+            )
+
+            // 6. Central Arc Reactor Quantum Core
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White,
+                        primaryColor,
+                        secondaryColor,
+                        JarvisDeepBlue
+                    ),
+                    center = centerOffset,
+                    radius = currentRadius * 0.65f
                 ),
-                radius = currentRadius * 2.2f,
-                style = Stroke(width = 2f)
+                radius = currentRadius * 0.65f
+            )
+
+            // 7. Center Triangle Matrix
+            val triSize = currentRadius * 0.35f
+            val triPath = Path().apply {
+                moveTo(centerOffset.x, centerOffset.y - triSize)
+                lineTo(centerOffset.x + triSize * 0.866f, centerOffset.y + triSize * 0.5f)
+                lineTo(centerOffset.x - triSize * 0.866f, centerOffset.y + triSize * 0.5f)
+                close()
+            }
+            drawPath(
+                path = triPath,
+                color = Color.White.copy(alpha = 0.85f),
+                style = Stroke(width = 2.5f)
+            )
+
+            // 8. Core Center Flare Node
+            drawCircle(
+                color = Color.White,
+                center = centerOffset,
+                radius = currentRadius * 0.12f
             )
         }
     }
 }
 
 @Composable
-fun ChatScreen(onNavigateBack: () -> Unit) {
-    val context = LocalContext.current
+fun JarvisConsoleScreen(onNavigateBack: () -> Unit) {
     val liveSessionManager = ZoyaForegroundService.activeService?.liveSessionManager
     val messages = liveSessionManager?.messages?.collectAsState(initial = emptyList())?.value ?: emptyList()
     var inputText by remember { mutableStateOf("") }
 
-    androidx.compose.material3.Scaffold(
-        containerColor = Color(0xFF1E1E2E),
+    Scaffold(
+        containerColor = JarvisObsidian,
         topBar = {
-            androidx.compose.foundation.layout.Row(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                androidx.compose.material3.Button(
+                Button(
                     onClick = onNavigateBack,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF80D8FF)),
-                    shape = RoundedCornerShape(16.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisDeepBlue),
+                    border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Back", color = Color.Black)
+                    Text("← HUD", color = JarvisCyanBright)
                 }
+
                 Text(
-                    text = "Live Console",
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp
+                    text = "TACTICAL CONSOLE",
+                    color = JarvisCyanBright,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    letterSpacing = 1.5.sp
                 )
-                androidx.compose.material3.Button(
+
+                Button(
                     onClick = { ZoyaForegroundService.activeService?.reconnectSession() },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
-                    shape = RoundedCornerShape(16.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Reconnect", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
@@ -940,13 +1641,28 @@ fun ChatScreen(onNavigateBack: () -> Unit) {
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
-            Text(
-                text = "State: ${ZoyaForegroundService.currentState.name}",
-                color = Color(0xFF00E5FF),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
+            // State indicator
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = JarvisDeepBlue),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.3f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "CORE STATUS: ${ZoyaForegroundService.currentState.name}",
+                        color = JarvisCyanBright,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -955,46 +1671,78 @@ fun ChatScreen(onNavigateBack: () -> Unit) {
                 if (messages.isEmpty()) {
                     item {
                         Text(
-                            text = "No messages yet. Start Z.O.Y.A. or type below to test AI commands!",
+                            text = "Tactical logs initialized. Speak to J.A.R.V.I.S. or enter commands below.",
                             color = Color.White.copy(alpha = 0.5f),
-                            fontSize = 14.sp
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace
                         )
                     }
                 } else {
                     items(messages) { message ->
-                        Text(
-                            text = message,
-                            color = if (message.startsWith("You:")) Color(0xFF80D8FF) else if (message.startsWith("Zoya:")) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.85f),
-                            fontSize = 15.sp,
+                        val isUser = message.startsWith("You:")
+                        val isJarvis = message.startsWith("Zoya:") || message.startsWith("JARVIS:")
+                        val isBriefing = message.contains("Briefing")
+                        Box(
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
-                                .padding(8.dp)
                                 .fillMaxWidth()
-                        )
+                                .background(
+                                    when {
+                                        isUser -> JarvisDeepBlue.copy(alpha = 0.8f)
+                                        isBriefing -> JarvisGold.copy(alpha = 0.12f)
+                                        isJarvis -> JarvisCyan.copy(alpha = 0.12f)
+                                        else -> Color.White.copy(alpha = 0.05f)
+                                    },
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .border(
+                                    1.dp,
+                                    when {
+                                        isUser -> JarvisCyanDim.copy(alpha = 0.5f)
+                                        isBriefing -> JarvisGold.copy(alpha = 0.4f)
+                                        isJarvis -> JarvisCyan.copy(alpha = 0.3f)
+                                        else -> Color.White.copy(alpha = 0.1f)
+                                    },
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                text = message,
+                                color = when {
+                                    isUser -> JarvisCyanBright
+                                    isBriefing -> JarvisGold
+                                    isJarvis -> JarvisGreen
+                                    else -> Color.White.copy(alpha = 0.85f)
+                                },
+                                fontSize = 13.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
                     }
                 }
             }
-            
-            Spacer(modifier = Modifier.height(12.dp))
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextField(
+                OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
-                    placeholder = { Text("Ask Zoya or give a command...", fontSize = 14.sp) },
+                    placeholder = { Text("Enter prompt...", fontSize = 13.sp, color = Color.Gray) },
                     modifier = Modifier.weight(1f),
-                    colors = androidx.compose.material3.TextFieldDefaults.colors(
-                        focusedContainerColor = Color.White.copy(alpha = 0.08f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = JarvisDeepBlue,
+                        unfocusedContainerColor = JarvisDeepBlue,
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White
                     ),
                     singleLine = true
                 )
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         if (inputText.isNotBlank()) {
@@ -1003,9 +1751,9 @@ fun ChatScreen(onNavigateBack: () -> Unit) {
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF))
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan)
                 ) {
-                    Text("Send", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Filled.Send, contentDescription = "Send", tint = Color.Black)
                 }
             }
         }

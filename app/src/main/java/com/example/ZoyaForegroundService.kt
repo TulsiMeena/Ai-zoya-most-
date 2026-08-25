@@ -32,7 +32,6 @@ class ZoyaForegroundService : Service() {
     private val job = Job()
     private val scope = CoroutineScope(Dispatchers.IO + job)
 
-    private var wakeLock: android.os.PowerManager.WakeLock? = null
     private var audioRecord: AudioRecord? = null
     private var audioTrack: AudioTrack? = null
 
@@ -112,19 +111,11 @@ class ZoyaForegroundService : Service() {
                 }
             }
 
-            try {
-                val powerManager = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-                wakeLock = powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Zoya::24HourBackgroundListener")
-                wakeLock?.acquire(24 * 60 * 60 * 1000L) // 24 hours
-            } catch (e: Exception) {
-                Log.w("ZoyaService", "Could not acquire WakeLock", e)
-            }
-
             initAudioTrack()
             initTextToSpeech()
             registerUnlockReceiver()
             startMicrophoneLoop()
-            liveSessionManager.startSession(greetOnConnect = false)
+            liveSessionManager.startSession()
         } catch (e: Exception) {
             Log.e("ZoyaService", "Error in onCreate", e)
         }
@@ -139,35 +130,32 @@ class ZoyaForegroundService : Service() {
         try {
             textToSpeech = android.speech.tts.TextToSpeech(this) { status ->
                 if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                    val prefs = getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+                    val oldPrefs = getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE)
+                    val pitch = prefs.getFloat("voice_pitch", oldPrefs.getFloat("voice_pitch", 1.0f))
+                    val rate = prefs.getFloat("voice_speed", oldPrefs.getFloat("voice_speed", 1.0f))
+                    
                     val hindiLocale = java.util.Locale("hi", "IN")
                     val result = textToSpeech?.setLanguage(hindiLocale)
                     if (result == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || result == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
                         textToSpeech?.setLanguage(java.util.Locale.US)
                     }
-
-                    // Try to set high quality female voice if available in engine
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        try {
-                            val voices = textToSpeech?.voices
-                            val femaleVoice = voices?.firstOrNull { 
-                                (it.locale.language == "hi" || it.locale.language == "en") && 
-                                (it.name.contains("female", ignoreCase = true) || it.name.contains("f0", ignoreCase = true) || it.name.contains("hi-in-x-hie", ignoreCase = true))
-                            }
-                            if (femaleVoice != null) {
-                                textToSpeech?.voice = femaleVoice
-                            }
-                        } catch (e: Exception) {
-                            Log.w("ZoyaService", "Voice selection fallback", e)
-                        }
-                    }
-
-                    textToSpeech?.setPitch(1.1f) // Youthful, clear tone
-                    textToSpeech?.setSpeechRate(1.0f) // Natural human conversational speed
+                    textToSpeech?.setPitch(pitch)
+                    textToSpeech?.setSpeechRate(rate)
                     isTtsReady = true
                 }
             }
         } catch (e: Exception) {
-            Log.e("ZoyaService", "TTS Init error", e)
+            Log.e("JarvisService", "TTS Init error", e)
+        }
+    }
+
+    fun applyVoiceSettings(pitch: Float = 1.0f, rate: Float = 1.0f) {
+        try {
+            textToSpeech?.setPitch(pitch)
+            textToSpeech?.setSpeechRate(rate)
+        } catch (e: Exception) {
+            Log.e("JarvisService", "Error applying voice settings", e)
         }
     }
 
@@ -180,7 +168,7 @@ class ZoyaForegroundService : Service() {
             unlockReceiver = object : android.content.BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
                     val action = intent?.action
-                    Log.i("ZoyaService", "Received screen/unlock action: $action")
+                    Log.i("JarvisService", "Received screen/unlock action: $action")
                     if (action == Intent.ACTION_USER_PRESENT) {
                         triggerExecutiveBriefing(forced = false)
                     }
@@ -191,23 +179,26 @@ class ZoyaForegroundService : Service() {
             } else {
                 registerReceiver(unlockReceiver, filter)
             }
-            Log.i("ZoyaService", "Smart Unlock receiver registered successfully")
+            Log.i("JarvisService", "Smart Unlock receiver registered successfully")
         } catch (e: Exception) {
-            Log.e("ZoyaService", "Error registering unlock receiver", e)
+            Log.e("JarvisService", "Error registering unlock receiver", e)
         }
     }
 
     fun triggerExecutiveBriefing(forced: Boolean = false) {
-        val prefs = getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE)
-        val isEnabled = prefs.getBoolean("smart_unlock_briefing", true)
+        val prefs = getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+        val oldPrefs = getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE)
+        val isEnabled = prefs.getBoolean("smart_unlock_briefing", oldPrefs.getBoolean("smart_unlock_briefing", true))
         if (!isEnabled && !forced) {
-            Log.i("ZoyaService", "Smart unlock briefing is disabled in settings")
+            Log.i("JarvisService", "Smart unlock briefing is disabled in settings")
             return
         }
 
+        val salutation = prefs.getString("user_salutation", "Sir") ?: "Sir"
+
         val now = System.currentTimeMillis()
         if (!forced && (now - lastUnlockBriefingTime < 20000L)) {
-            Log.i("ZoyaService", "Debouncing smart unlock briefing (triggered recently)")
+            Log.i("JarvisService", "Debouncing smart unlock briefing (triggered recently)")
             return
         }
         lastUnlockBriefingTime = now
@@ -229,28 +220,28 @@ class ZoyaForegroundService : Service() {
                 val currentTimeStr = timeFormat.format(calendar.time)
 
                 val greeting = when (hour) {
-                    in 4..11 -> "शुभ प्रभात!"
-                    in 12..16 -> "शुभ दोपहर!"
-                    in 17..21 -> "शुभ संध्या!"
-                    else -> "नमस्ते!"
+                    in 4..11 -> "Good Morning, $salutation"
+                    in 12..16 -> "Good Afternoon, $salutation"
+                    in 17..21 -> "Good Evening, $salutation"
+                    else -> "Systems Online, $salutation"
                 }
 
-                val chargingText = if (isCharging) "चार्जिंग पर" else ""
-                val spokenBriefing = "$greeting समय $currentTimeStr है। बैटरी $batteryPct प्रतिशत $chargingText है। ज़ोया तैयार है, बताइए क्या मदद करूँ?"
+                val chargingText = if (isCharging) "Power matrix charging." else "Power matrix at $batteryPct percent."
+                val spokenBriefing = "$greeting. The time is $currentTimeStr. $chargingText All J.A.R.V.I.S. tactical protocols are fully operational. At your command."
 
-                Log.i("ZoyaService", "Delivering Executive Briefing: $spokenBriefing")
+                Log.i("JarvisService", "Delivering Executive Briefing: $spokenBriefing")
 
                 // Update messages in log
-                _messages.value = (_messages.value + "🔓 [Executive Briefing]: $spokenBriefing").takeLast(100)
+                _messages.value = (_messages.value + "🔓 [Tactical Briefing]: $spokenBriefing").takeLast(100)
 
                 val isGeminiLiveReady = (currentState != ZoyaState.IDLE)
                 if (isGeminiLiveReady) {
-                    liveSessionManager.sendTextMessage("User ne screen unlock kiya hai. Ek chhota Hindi Executive Briefing response dein: '$spokenBriefing'")
+                    liveSessionManager.sendTextMessage("Screen unlocked by user. Provide a short, refined JARVIS voice briefing: '$spokenBriefing'")
                 } else {
                     speakViaTts(spokenBriefing)
                 }
             } catch (e: Exception) {
-                Log.e("ZoyaService", "Error during executive briefing", e)
+                Log.e("JarvisService", "Error during executive briefing", e)
             }
         }
     }
@@ -264,7 +255,7 @@ class ZoyaForegroundService : Service() {
                 textToSpeech?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null)
             }
         } catch (e: Exception) {
-            Log.e("ZoyaService", "TTS speak error", e)
+            Log.e("JarvisService", "TTS speak error", e)
         }
     }
 
@@ -429,8 +420,11 @@ class ZoyaForegroundService : Service() {
     }
 
     private var consecutiveLoudChunks = 0
-    private var consecutiveQuietChunks = 0
-    private var isUserSpeakingLocally = false
+    private var lastFlushTime = 0L
+
+    private var lastUserSpeechTime = 0L
+    private var isUserCurrentlyTalking = false
+    private var speechStartTime = 0L
 
     private fun processAudio(buffer: ShortArray, length: Int) {
         val state = liveSessionManager.zoyaState.value
@@ -446,34 +440,13 @@ class ZoyaForegroundService : Service() {
         }
         val avgVolume = if (length > 0) sum / length else 0
 
-        // If Zoya is speaking through phone loudspeaker, allow seamless barge-in interruption
-        // When user speaks (volume > 2200), stream microphone audio to Gemini Live to trigger instant barge-in interrupt
+        // If Zoya is speaking through phone loudspeaker, don't send microphone feedback
+        // unless user speaks loudly to interrupt
         if (isSpeaking) {
-            if (avgVolume > 2200) {
+            if (avgVolume > 6500) {
                 liveSessionManager.sendAudioData(buffer, length)
             }
             return
-        }
-
-        // Fast Client-Side Voice Activity Detection for instant response
-        // Chunk size is 50ms (800 samples)
-        val speechThreshold = 600
-        if (avgVolume > speechThreshold) {
-            consecutiveLoudChunks++
-            consecutiveQuietChunks = 0
-            if (consecutiveLoudChunks >= 2) {
-                isUserSpeakingLocally = true
-            }
-        } else {
-            consecutiveQuietChunks++
-            if (consecutiveQuietChunks > 1) {
-                consecutiveLoudChunks = 0
-            }
-            // After ~500ms (10 chunks of 50ms) of silence following active speech, signal end of turn
-            if (isUserSpeakingLocally && consecutiveQuietChunks >= 10) {
-                isUserSpeakingLocally = false
-                liveSessionManager.notifyEndOfSpeech()
-            }
         }
 
         // Stream continuous audio smoothly to Gemini Live API
@@ -521,12 +494,6 @@ class ZoyaForegroundService : Service() {
         try { audioRecord?.release() } catch (e: Exception) {}
         try { audioTrack?.stop() } catch (e: Exception) {}
         try { audioTrack?.release() } catch (e: Exception) {}
-        try {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-            }
-            wakeLock = null
-        } catch (e: Exception) {}
         try { liveSessionManager.stopSession() } catch (e: Exception) {}
         job.cancel()
     }
@@ -534,8 +501,8 @@ class ZoyaForegroundService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
-                "ZOYA_CHANNEL",
-                "Zoya 24/7 AI Assistant",
+                "JARVIS_CHANNEL",
+                "JARVIS AI Tactical Service",
                 NotificationManager.IMPORTANCE_LOW
             )
             val manager = getSystemService(NotificationManager::class.java)
@@ -544,12 +511,11 @@ class ZoyaForegroundService : Service() {
     }
 
     private fun createNotification(): Notification {
-        return NotificationCompat.Builder(this, "ZOYA_CHANNEL")
-            .setContentTitle("Zoya 24/7 AI चालू है")
-            .setContentText("Wake Word 'Zoya' बोलने पर तुरंत जवाब देगी...")
+        return NotificationCompat.Builder(this, "JARVIS_CHANNEL")
+            .setContentTitle("J.A.R.V.I.S. Core Active")
+            .setContentText("Neural matrix operational & listening.")
             .setSmallIcon(R.mipmap.ic_launcher_round)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOngoing(true)
             .build()
     }
 }

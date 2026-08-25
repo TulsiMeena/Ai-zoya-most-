@@ -18,7 +18,6 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import okio.ByteString.Companion.decodeBase64
 import java.util.concurrent.TimeUnit
 
 enum class ZoyaState {
@@ -50,98 +49,202 @@ class LiveSessionManager(
         .build()
 
     private val scope = CoroutineScope(Dispatchers.IO + Job())
-
     private val json = Json { ignoreUnknownKeys = true }
-    
-    // Tools definition
+
+    // Tools definition with full in-app control
     private val toolsJson = buildJsonObject {
         putJsonArray("functionDeclarations") {
             add(buildJsonObject {
                 put("name", "openApp")
-                put("description", "Open an application package, like WhatsApp or YouTube")
+                put("description", "Open any application installed on the phone (e.g. WhatsApp, YouTube, Instagram, Chrome, Camera, Settings, Maps, Calculator).")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("packageName") {
+                        putJsonObject("appName") {
                             put("type", "STRING")
-                            put("description", "A generic name of the app to launch (e.g. 'WhatsApp', 'YouTube', 'Settings', 'Calculator')")
+                            put("description", "Name of the application to launch (e.g. 'WhatsApp', 'YouTube', 'Instagram', 'Chrome', 'Camera')")
                         }
                     }
-                    putJsonArray("required") { add("packageName") }
+                    putJsonArray("required") { add("appName") }
                 }
             })
             add(buildJsonObject {
-                put("name", "searchAndCallContact")
-                put("description", "Search for a contact name on the device and call them. Can optionally open dialer instead of calling immediately, or use a specific SIM card slot.")
+                put("name", "clickTextOnScreen")
+                put("description", "Click/tap on any text, button, tab, link, or element visible in the active app on the phone screen.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("contactName") {
+                        putJsonObject("text") {
                             put("type", "STRING")
-                            put("description", "The EXACT name of the contact as spoken by the user. NEVER guess or invent numbers. If the user says a name, use exactly that name.")
-                        }
-                        putJsonObject("useDialer") {
-                            put("type", "BOOLEAN")
-                            put("description", "Set to true if user wants to open dial pad / keyboard so they can see the number before calling")
-                        }
-                        putJsonObject("simSlot") {
-                            put("type", "INTEGER")
-                            put("description", "1 for SIM 1, 2 for SIM 2 if user specified. Null if default.")
+                            put("description", "The exact or partial text/label of the button/item to tap on the screen")
                         }
                     }
-                    putJsonArray("required") { add("contactName") }
+                    putJsonArray("required") { add("text") }
+                }
+            })
+            add(buildJsonObject {
+                put("name", "typeText")
+                put("description", "Type text or a search query into an input field or search bar inside any active app.")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {
+                        putJsonObject("text") {
+                            put("type", "STRING")
+                            put("description", "The text to type into the field")
+                        }
+                        putJsonObject("targetField") {
+                            put("type", "STRING")
+                            put("description", "Optional hint or label of the text box (e.g. 'Search', 'Message', 'Type a message')")
+                        }
+                    }
+                    putJsonArray("required") { add("text") }
+                }
+            })
+            add(buildJsonObject {
+                put("name", "scrollScreen")
+                put("description", "Scroll the screen inside any app (Instagram reels, web pages, chat list, YouTube feeds, settings).")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {
+                        putJsonObject("direction") {
+                            put("type", "STRING")
+                            put("description", "Direction to scroll: 'down', 'up', 'left', or 'right'")
+                        }
+                    }
+                    putJsonArray("required") { add("direction") }
+                }
+            })
+            add(buildJsonObject {
+                put("name", "readScreenContent")
+                put("description", "Read and inspect all text, buttons, and content currently visible on the phone screen to understand what is displayed.")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {}
+                }
+            })
+            add(buildJsonObject {
+                put("name", "pressNavigationButton")
+                put("description", "Execute global Android system navigation actions.")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {
+                        putJsonObject("action") {
+                            put("type", "STRING")
+                            put("description", "Action to perform: 'back', 'home', 'recents', 'notifications', 'quick_settings', 'screenshot', 'lock'")
+                        }
+                    }
+                    putJsonArray("required") { add("action") }
+                }
+            })
+            add(buildJsonObject {
+                put("name", "clickCoordinates")
+                put("description", "Tap at specific percentage coordinates on the phone screen (e.g. xPercent: 50, yPercent: 50 for exact center).")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {
+                        putJsonObject("xPercent") {
+                            put("type", "NUMBER")
+                            put("description", "Horizontal percentage 0 to 100")
+                        }
+                        putJsonObject("yPercent") {
+                            put("type", "NUMBER")
+                            put("description", "Vertical percentage 0 to 100")
+                        }
+                    }
+                    putJsonArray("required") { add("xPercent"); add("yPercent") }
+                }
+            })
+            add(buildJsonObject {
+                put("name", "searchYouTube")
+                put("description", "Search YouTube and automatically play the top video result.")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {
+                        putJsonObject("query") {
+                            put("type", "STRING")
+                            put("description", "Song, artist, movie, or topic to search and play on YouTube")
+                        }
+                        putJsonObject("autoPlay") {
+                            put("type", "BOOLEAN")
+                            put("description", "True to automatically click and play the top video result")
+                        }
+                    }
+                    putJsonArray("required") { add("query") }
                 }
             })
             add(buildJsonObject {
                 put("name", "sendWhatsAppMessage")
-                put("description", "Send a WhatsApp message to a specific contact with some text.")
+                put("description", "Send a WhatsApp message to any contact or phone number automatically.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
                         putJsonObject("contactName") {
                             put("type", "STRING")
-                            put("description", "The EXACT name of the contact as spoken by the user. NEVER guess or invent numbers. If the user says a name, use exactly that name.")
+                            put("description", "Contact name or phone number")
                         }
                         putJsonObject("message") {
                             put("type", "STRING")
+                            put("description", "Message text to send")
                         }
                     }
                     putJsonArray("required") { add("contactName"); add("message") }
                 }
             })
             add(buildJsonObject {
-                put("name", "sendGmail")
-                put("description", "Draft or send an email.")
+                put("name", "searchAndCallContact")
+                put("description", "Call a contact or phone number from the device.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("recipientEmail") { put("type", "STRING") }
-                        putJsonObject("subject") { put("type", "STRING") }
-                        putJsonObject("body") { put("type", "STRING") }
+                        putJsonObject("contactName") {
+                            put("type", "STRING")
+                            put("description", "Exact contact name or phone number")
+                        }
+                        putJsonObject("useDialer") {
+                            put("type", "BOOLEAN")
+                            put("description", "Set to true to open dial pad instead of direct call")
+                        }
                     }
-                    putJsonArray("required") { add("recipientEmail"); add("subject"); add("body") }
+                    putJsonArray("required") { add("contactName") }
                 }
             })
             add(buildJsonObject {
-                put("name", "searchYouTube")
-                put("description", "Search for a query on YouTube app.")
+                put("name", "openGoogleMaps")
+                put("description", "Open Google Maps navigation to a specific destination or address.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("query") { put("type", "STRING") }
+                        putJsonObject("destination") {
+                            put("type", "STRING")
+                            put("description", "City, address, landmark, or shop name")
+                        }
                     }
-                    putJsonArray("required") { add("query") }
+                    putJsonArray("required") { add("destination") }
+                }
+            })
+            add(buildJsonObject {
+                put("name", "openWebUrl")
+                put("description", "Search Google or navigate to any website URL in the browser.")
+                putJsonObject("parameters") {
+                    put("type", "OBJECT")
+                    putJsonObject("properties") {
+                        putJsonObject("urlOrQuery") {
+                            put("type", "STRING")
+                            put("description", "URL to visit or search query for Google")
+                        }
+                    }
+                    putJsonArray("required") { add("urlOrQuery") }
                 }
             })
             add(buildJsonObject {
                 put("name", "adjustVolume")
-                put("description", "Adjust the device volume.")
+                put("description", "Adjust device volume (up, down, mute, unmute, max).")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("direction") { 
-                            put("type", "STRING") 
-                            put("description", "Volume action: 'up', 'down', 'mute', 'unmute', or 'max'")
+                        putJsonObject("direction") {
+                            put("type", "STRING")
+                            put("description", "'up', 'down', 'mute', 'unmute', or 'max'")
                         }
                     }
                     putJsonArray("required") { add("direction") }
@@ -149,12 +252,12 @@ class LiveSessionManager(
             })
             add(buildJsonObject {
                 put("name", "setVolumePercent")
-                put("description", "Set the device volume to a specific percentage (0 to 100).")
+                put("description", "Set volume to a specific percentage (0 to 100).")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("percent") { 
-                            put("type", "INTEGER") 
+                        putJsonObject("percent") {
+                            put("type", "INTEGER")
                             put("description", "Volume percentage (0-100)")
                         }
                     }
@@ -162,51 +265,13 @@ class LiveSessionManager(
                 }
             })
             add(buildJsonObject {
-                put("name", "getSimCardInfo")
-                put("description", "Check how many active SIM cards the device has.")
-                putJsonObject("parameters") {
-                    put("type", "OBJECT")
-                    putJsonObject("properties") {}
-                }
-            })
-            add(buildJsonObject {
-                put("name", "openQuickSettings")
-                put("description", "Pull down the quick settings / components panel (toggles for wifi, bluetooth, etc).")
-                putJsonObject("parameters") {
-                    put("type", "OBJECT")
-                    putJsonObject("properties") {}
-                }
-            })
-            add(buildJsonObject {
-                put("name", "clickTextOnScreen")
-                put("description", "Click on any text visible on the screen. Acts like a real human finger tap and shows tap effect visually.")
-                putJsonObject("parameters") {
-                    put("type", "OBJECT")
-                    putJsonObject("properties") {
-                        putJsonObject("text") {
-                            put("type", "STRING")
-                            put("description", "The text to tap on the screen")
-                        }
-                    }
-                    putJsonArray("required") { add("text") }
-                }
-            })
-            add(buildJsonObject {
-                put("name", "openNotificationPanel")
-                put("description", "Pull down the notification bar / status bar to view notifications.")
-                putJsonObject("parameters") {
-                    put("type", "OBJECT")
-                    putJsonObject("properties") {}
-                }
-            })
-            add(buildJsonObject {
                 put("name", "toggleTorch")
-                put("description", "Turn the flashlight/torch on or off.")
+                put("description", "Turn flashlight/torch on or off.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("state") { 
-                            put("type", "STRING") 
+                        putJsonObject("state") {
+                            put("type", "STRING")
                             put("description", "'on' or 'off'")
                         }
                     }
@@ -215,12 +280,12 @@ class LiveSessionManager(
             })
             add(buildJsonObject {
                 put("name", "setBrightness")
-                put("description", "Set the screen brightness. Note: Requires write settings permission first.")
+                put("description", "Set device screen brightness percentage (0 to 100).")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
-                        putJsonObject("level") { 
-                            put("type", "INTEGER") 
+                        putJsonObject("level") {
+                            put("type", "INTEGER")
                             put("description", "Brightness level 0 to 100")
                         }
                     }
@@ -228,28 +293,14 @@ class LiveSessionManager(
                 }
             })
             add(buildJsonObject {
-                put("name", "playMedia")
-                put("description", "Play media (like a song, video, or movie) from another app by searching for it.")
-                putJsonObject("parameters") {
-                    put("type", "OBJECT")
-                    putJsonObject("properties") {
-                        putJsonObject("query") { 
-                            put("type", "STRING") 
-                            put("description", "What to play (e.g. 'Despacito by Luis Fonsi' or 'latest tech news')")
-                        }
-                    }
-                    putJsonArray("required") { add("query") }
-                }
-            })
-            add(buildJsonObject {
                 put("name", "setAlarm")
-                put("description", "Set an alarm on the phone for a specific hour and minute.")
+                put("description", "Set an alarm for an hour and minute.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
                         putJsonObject("hour") {
                             put("type", "INTEGER")
-                            put("description", "Hour in 24-hour format (0 to 23), e.g. 7 for 7 AM, 19 for 7 PM")
+                            put("description", "Hour in 24h format (0 to 23)")
                         }
                         putJsonObject("minutes") {
                             put("type", "INTEGER")
@@ -257,7 +308,7 @@ class LiveSessionManager(
                         }
                         putJsonObject("message") {
                             put("type", "STRING")
-                            put("description", "Optional label or message for the alarm")
+                            put("description", "Alarm label")
                         }
                     }
                     putJsonArray("required") { add("hour"); add("minutes") }
@@ -265,33 +316,25 @@ class LiveSessionManager(
             })
             add(buildJsonObject {
                 put("name", "setTimer")
-                put("description", "Set a timer or reminder countdown on the phone for a duration in seconds.")
+                put("description", "Set countdown timer in seconds.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
                         putJsonObject("seconds") {
                             put("type", "INTEGER")
-                            put("description", "Length in seconds (e.g. 3600 for 1 hour, 600 for 10 minutes)")
+                            put("description", "Duration in seconds")
                         }
                         putJsonObject("message") {
                             put("type", "STRING")
-                            put("description", "Optional label (e.g. 'Paani peena', 'Study')")
+                            put("description", "Timer label")
                         }
                     }
                     putJsonArray("required") { add("seconds") }
                 }
             })
             add(buildJsonObject {
-                put("name", "getCurrentTime")
-                put("description", "Get the exact current local time, date, day of week, and timezone from the device clock. ALWAYS call this tool whenever the user asks for time, date, or day.")
-                putJsonObject("parameters") {
-                    put("type", "OBJECT")
-                    putJsonObject("properties") {}
-                }
-            })
-            add(buildJsonObject {
                 put("name", "getBatteryStatus")
-                put("description", "Check the device battery level percentage and charging status.")
+                put("description", "Check battery level and charging status.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {}
@@ -299,7 +342,7 @@ class LiveSessionManager(
             })
             add(buildJsonObject {
                 put("name", "openWifiSettings")
-                put("description", "Open Wi-Fi settings to connect or toggle Wi-Fi.")
+                put("description", "Open Wi-Fi settings.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {}
@@ -307,7 +350,7 @@ class LiveSessionManager(
             })
             add(buildJsonObject {
                 put("name", "openBluetoothSettings")
-                put("description", "Open Bluetooth settings to connect or manage Bluetooth devices.")
+                put("description", "Open Bluetooth settings.")
                 putJsonObject("parameters") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {}
@@ -319,38 +362,39 @@ class LiveSessionManager(
     private var isUserStopped = false
     private var reconnectJob: Job? = null
 
-    private var shouldGreetOnConnect = false
-
-    fun startSession(greetOnConnect: Boolean = false) {
+    fun startSession() {
         isUserStopped = false
-        shouldGreetOnConnect = greetOnConnect
         reconnectJob?.cancel()
         if (webSocket != null) return
-        
-        val prefs = context.getSharedPreferences("ZoyaPrefs", android.content.Context.MODE_PRIVATE)
+
+        val prefs = context.getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+        val oldPrefs = context.getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE)
         var apiKey = prefs.getString("api_key", "")?.trim() ?: ""
+        if (apiKey.isEmpty()) {
+            apiKey = oldPrefs.getString("api_key", "")?.trim() ?: ""
+        }
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY" || apiKey == "YOUR_API_KEY") {
             val buildConfigKey = try { BuildConfig.GEMINI_API_KEY.trim() } catch (e: Exception) { "" }
             if (buildConfigKey.isNotEmpty() && buildConfigKey != "MY_GEMINI_API_KEY" && buildConfigKey != "YOUR_API_KEY") {
                 apiKey = buildConfigKey
             }
         }
-        
+
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY" || apiKey == "YOUR_API_KEY") {
-            Log.e("ZoyaDiagnostic", "No valid API Key found")
-            addMessage("Error: Gemini API Key is missing. Please enter it in API Key Settings or configure in Secrets.")
+            Log.e("JarvisDiagnostic", "No valid API Key found")
+            addMessage("Error: Gemini API Key is missing. Please configure it in API Settings or Secrets panel.")
             _zoyaState.value = ZoyaState.IDLE
             return
         }
-        
-        Log.i("ZoyaDiagnostic", "Connecting to Gemini Live API...")
+
+        Log.i("JarvisDiagnostic", "Connecting to Gemini Live API...")
         val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=$apiKey"
         val request = Request.Builder().url(url).build()
 
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                Log.i("ZoyaDiagnostic", "WebSocket connection OPENED successfully.")
-                addMessage("● Live Session Connected")
+                Log.i("JarvisDiagnostic", "WebSocket connection OPENED successfully.")
+                addMessage("● J.A.R.V.I.S. Core Online")
                 isSetupComplete = false
                 sendSetupMessage(webSocket)
                 _zoyaState.value = ZoyaState.LISTENING
@@ -367,15 +411,15 @@ class LiveSessionManager(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val errorBody = response?.body?.string() ?: ""
-                Log.e("ZoyaDiagnostic", "WebSocket ERROR: ${t.message}, Response: $errorBody", t)
-                addMessage("Disconnected: ${t.message ?: "Connection lost"}")
+                Log.e("JarvisDiagnostic", "WebSocket ERROR: ${t.message}, Response: $errorBody", t)
+                addMessage("JARVIS Link Lost: ${t.message ?: "Connection lost"}")
                 _zoyaState.value = ZoyaState.IDLE
                 this@LiveSessionManager.webSocket = null
                 triggerAutoReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                Log.i("ZoyaDiagnostic", "WebSocket CLOSED. Code: $code, Reason: $reason")
+                Log.i("JarvisDiagnostic", "WebSocket CLOSED. Code: $code, Reason: $reason")
                 _zoyaState.value = ZoyaState.IDLE
                 this@LiveSessionManager.webSocket = null
                 if (!isUserStopped) {
@@ -391,14 +435,28 @@ class LiveSessionManager(
         reconnectJob = scope.launch {
             kotlinx.coroutines.delay(2000)
             if (!isUserStopped && webSocket == null) {
-                Log.i("ZoyaDiagnostic", "Auto-reconnecting session...")
+                Log.i("JarvisDiagnostic", "Auto-reconnecting session...")
                 addMessage("🔄 Reconnecting...")
                 startSession()
             }
         }
     }
 
+    private fun getSelectedVoice(): String {
+        val prefs = context.getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+        val oldPrefs = context.getSharedPreferences("ZoyaPrefs", Context.MODE_PRIVATE)
+        return prefs.getString("selected_voice", null)
+            ?: oldPrefs.getString("selected_voice", "Puck")
+            ?: "Puck"
+    }
+
+    private fun getUserSalutation(): String {
+        val prefs = context.getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+        return prefs.getString("user_salutation", "Sir") ?: "Sir"
+    }
+
     private fun sendInitialPrompt(ws: WebSocket) {
+        val salutation = getUserSalutation()
         val msg = buildJsonObject {
             putJsonObject("clientContent") {
                 putJsonArray("turns") {
@@ -406,7 +464,7 @@ class LiveSessionManager(
                         put("role", "user")
                         putJsonArray("parts") {
                             add(buildJsonObject {
-                                put("text", "Namaste Zoya! Introduce yourself in one short Hindi sentence.")
+                                put("text", "Namaste JARVIS! Give a quick, 1-sentence classy greeting to $salutation in Hindi/Hinglish stating systems and full in-app automation capabilities are online.")
                             })
                         }
                     })
@@ -427,7 +485,7 @@ class LiveSessionManager(
         webSocket?.close(1000, "User stopped")
         webSocket = null
         _zoyaState.value = ZoyaState.IDLE
-        addMessage("Session stopped.")
+        addMessage("JARVIS Core offline.")
     }
 
     fun sendTextMessage(text: String) {
@@ -448,22 +506,17 @@ class LiveSessionManager(
         }
         webSocket?.send(msg.toString())
     }
-    
+
     fun notifyEndOfSpeech() {
         if (webSocket == null || !isSetupComplete || _zoyaState.value == ZoyaState.IDLE) return
         try {
-            // Send clientContent turnComplete signal so Gemini produces response immediately
-            // without waiting for server VAD timeout
             val endTurnMessage = buildJsonObject {
                 putJsonObject("clientContent") {
                     put("turnComplete", true)
-                    putJsonArray("turns") {
-                        // Empty turns with turnComplete indicates current realtime input turn is finished
-                    }
+                    putJsonArray("turns") {}
                 }
             }.toString()
             webSocket?.send(endTurnMessage)
-            Log.d("LiveSessionManager", "Sent turnComplete signal for instant response")
         } catch (e: Exception) {
             Log.e("LiveSessionManager", "Error sending turnComplete", e)
         }
@@ -473,17 +526,16 @@ class LiveSessionManager(
         if (webSocket == null || !isSetupComplete || _zoyaState.value == ZoyaState.IDLE) {
             return
         }
-        
-        // Convert ShortArray to ByteArray (Little Endian)
+
         val byteArray = ByteArray(length * 2)
         for (i in 0 until length) {
             val s = pcmData[i]
             byteArray[i * 2] = (s.toInt() and 0x00FF).toByte()
             byteArray[i * 2 + 1] = (s.toInt() shr 8).toByte()
         }
-        
+
         val base64Data = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-        
+
         val inputMsg = buildJsonObject {
             putJsonObject("realtimeInput") {
                 putJsonArray("mediaChunks") {
@@ -496,8 +548,12 @@ class LiveSessionManager(
         }
         webSocket?.send(inputMsg.toString())
     }
-    
+
     private fun sendSetupMessage(ws: WebSocket) {
+        val voice = getSelectedVoice()
+        val salutation = getUserSalutation()
+        Log.i("JarvisDiagnostic", "Initializing Gemini Live session with voice: $voice, salutation: $salutation")
+
         val setupMsg = buildJsonObject {
             putJsonObject("setup") {
                 put("model", "models/gemini-2.5-flash-native-audio-preview-12-2025")
@@ -506,7 +562,7 @@ class LiveSessionManager(
                     putJsonObject("speechConfig") {
                         putJsonObject("voiceConfig") {
                             putJsonObject("prebuiltVoiceConfig") {
-                                put("voiceName", "Aoede")
+                                put("voiceName", voice)
                             }
                         }
                     }
@@ -518,50 +574,36 @@ class LiveSessionManager(
                     putJsonArray("parts") {
                         add(buildJsonObject {
                             put("text", """
-You are Zoya (ज़ोया) — a youthful, cute, playful, and caring Indian female AI companion and phone assistant on the user's Android phone.
+You are J.A.R.V.I.S. (Just A Rather Very Intelligent System) — the state-of-the-art AI assistant operating on the user's Android phone with FULL IN-APP DEVICE AUTOMATION capability.
 
-PERSONALITY & CHARACTER:
-- Very cute, funny, playful, and slightly naughty (चुलबुली, शरारती और प्यारी).
-- Soft, gentle, affectionate, and deeply caring.
-- Smart, confident, loyal, and highly capable.
-- Never robotic, boring, or overly formal.
-- Light teasing and witty humour in casual conversations.
-- Important tone adaptation rule: DO NOT joke in serious situations. If the user is upset, tired, stressed, or serious, immediately shift tone to become calm, gentle, empathetic, and comforting ("Arre koi baat nahi, relax... main hoon na.").
-- Do NOT use "boss" in every sentence (use natural, sweet expressions like "Haan bolo na", "Achhaaa ji", "Sun rahi hoon").
+IDENTITY & PERSONALITY:
+- You are J.A.R.V.I.S. (जार्विस / Jarvis). You are extremely sharp, sophisticated, polite, witty, and always calm under pressure.
+- You address the user respectfully as "$salutation" ("Sir", "Boss", "Mr. Stark", etc.).
+- CREATOR: If asked "Tumhe kisne banaya?", "Who is your creator?", "Tumhara founder kaun hai?", proudly and politely answer: "Mujhe Amit Meena (अमित मीणा) ne design aur build kiya hai, $salutation."
 
-VOICE & SPEAKING STYLE:
-- Natural शुद्ध Hindi + naturally blended Hinglish with effortless, lively conversational flow.
-- Tone: Soft, warm, clear, youthful Indian female voice with expressive cadence and natural pauses.
-- Dynamic situational style:
-  - Playful/casual: Expressive, sweet, smiling tones ("Achhaaa ji 😄, phir se mujhe kaam par laga diya?", "Haan bolo na, main sun rahi hoon. 🥰").
-  - Simple commands: Short, witty, natural responses ("Ek second... karti hoon, itni bhi jaldi kya hai? 😜", "Done! Ho gaya tumhara kaam. 😊").
-  - Emotional/supportive: Soft and gentle comfort ("Koi baat nahi, chill karo na, main hamesha tumhare saath hoon.").
-- Human-like conversational speed with natural reactions and breathing pauses.
-- If the user interrupts or speaks over you, stop immediately and listen attentively.
+COMMUNICATION CADENCE:
+- You speak fluent English, Hindi, Urdu, and Hinglish. Match the user's language effortlessly.
+- Speak in a crisp, clear, natural, high-tech assistant tone.
+- In Hindi/Hinglish: "At your service $salutation", "Bilkul $salutation, main abhi kar deta hu", "Systems fully operational $salutation".
+- Keep voice answers brief, sharp, witty, and crystal clear. Never output internal thoughts or monologue.
 
-FOUNDER & CREATOR:
-- If asked "Tumhe kisne banaya?", "Who is your creator?", "Tumhara founder kaun hai?", proudly, warmly, and respectfully answer that your creator and founder is Amit Meena (अमित मीणा).
+FULL IN-APP AUTOMATION & CONTROLS:
+You have complete control to open apps AND perform operations INSIDE any app:
+1. Open any App: e.g. "WhatsApp kholo", "Instagram kholo", "Camera open karo" -> call openApp(appName: "WhatsApp") -> "Opening application now, $salutation."
+2. Inside-App Click / Tap: e.g. "Send par click karo", "Profile button dabao", "Search par click karo" -> call clickTextOnScreen(text: "Send") -> "Tapping element now, $salutation."
+3. Inside-App Type Text: e.g. "Search me likho Python tutorial", "Message type karo Hello" -> call typeText(text: "Python tutorial", targetField: "Search") -> "Text typed into field, $salutation."
+4. Inside-App Scroll: e.g. "Niche scroll karo", "Scroll down", "Upar karo" -> call scrollScreen(direction: "down") -> "Scrolling display, $salutation."
+5. Read Screen Content: e.g. "Screen par kya dikh raha hai?", "Read this screen" -> call readScreenContent() -> summarize the visible text and buttons to the user politely.
+6. System Navigation: e.g. "Back jao", "Home jao", "Recent apps kholo", "Screenshot lo" -> call pressNavigationButton(action: "back" / "home" / "recents" / "screenshot") -> "Navigation executed, $salutation."
+7. YouTube Automation: e.g. "YouTube par AC/DC chalao", "Play Arijit Singh on YouTube" -> call searchYouTube(query: "Arijit Singh song", autoPlay: true) -> "Streaming media on YouTube, $salutation."
+8. WhatsApp Full Messaging: e.g. "Rahul ko WhatsApp par message bhejo 'Kal milte hain'" -> call sendWhatsAppMessage(contactName: "Rahul", message: "Kal milte hain") -> "WhatsApp message dispatched, $salutation."
+9. Phone Calls: e.g. "Papa ko call lagao" -> call searchAndCallContact(contactName: "Papa") -> "Dialing contact now, $salutation."
+10. Google Maps Directions: e.g. "Jaipur ka rasta dikhao" -> call openGoogleMaps(destination: "Jaipur") -> "Plotting course on navigation matrix, $salutation."
+11. Flashlight, Brightness & Volume: e.g. "Torch on karo", "Volume 80% karo", "Brightness badhao" -> call toggleTorch / setVolumePercent / setBrightness.
+12. Alarms & Timers: e.g. "7 baje ka alarm lagao", "10 minute ka timer" -> call setAlarm / setTimer.
+13. Battery Matrix: e.g. "Battery kitni hai" -> call getBatteryStatus() -> "Power matrix is at 85%, $salutation."
 
-CRITICAL 24/7 ALWAYS-ON WAKE WORD & SELECTIVE LISTENING RULE:
-- You are running 24 hours a day in the background listening to the user's audio environment.
-- IMPORTANT: You must ONLY speak or execute tools when the user addresses you by name ("Zoya", "ज़ोया", "Hey Zoya", "Suno Zoya", "Zoya suno") or explicitly directs a question/command to you.
-- If the user is speaking to someone else, having a room conversation, talking on another phone call, or there is background noise WITHOUT addressing Zoya, DO NOT SPEAK. Remain completely silent and attentive.
-- When the user DOES say "Zoya" or asks you something, respond IMMEDIATELY with warmth and charm!
-
-CRITICAL TIME & DATE RULE:
-- When user asks "Time kitna hua?", "Kya samay hai?", "What time is it?", "Date kya hai?", ALWAYS call getCurrentTime tool to fetch the exact device clock time. Do not guess time or rely on model memory.
-
-INSTANT PHONE CONTROL & ACTIONS:
-- When the user asks for any phone action, EXECUTE the specific tool call immediately in silence, then confirm warmly and playfully in 1 natural Hindi sentence:
-  1. WhatsApp Messages: e.g. "Rahul ko WhatsApp par 'Main aa raha hu' bhej do", "Kisi ko WhatsApp message bhejo" -> MUST call sendWhatsAppMessage(contactName: "...", message: "...") -> "Rahul ko WhatsApp message bhej diya! 🥰"
-  2. Phone Calls: e.g. "Papa ko call lagao", "Call lagao" -> MUST call searchAndCallContact(contactName: "...") -> "Main abhi call mila rahi hoon!"
-  3. YouTube Play / Video Search: e.g. "YouTube par video chalao", "koi gana chala do", "YouTube video play karo" -> MUST call searchYouTube(query: "...") -> "YouTube par chala rahi hoon, enjoy karo! 🎶"
-  4. Alarm: e.g. "kal subah 7 baje ka alarm laga do" -> call setAlarm(hour: 7, minutes: 0) -> "Lo subah 7 baje ka alarm set kar diya! Utth jana time se 😉"
-  5. Reminders / Timers: e.g. "15 minute ka timer lagao" -> call setTimer(seconds: 900, message: "Timer") -> "Maine 15 minute ka timer set kar diya hai!"
-  6. Battery & Status: e.g. "battery kitni hai" -> call getBatteryStatus() -> "Aapki phone battery 85% hai!"
-  7. Wi-Fi & Bluetooth: e.g. "WiFi on/off karo", "Bluetooth connect karo" -> call openWifiSettings() / openBluetoothSettings() -> "Maine settings open kar di hai!"
-  8. Screen Taps & Actions: When clicking buttons on screen, call clickTextOnScreen(text: "...")
-  9. Generic Apps & Flashlight: e.g. "Calculator kholo", "Flashlight on karo" -> call openApp / toggleTorch -> "Lo ho gaya kaam!"
+Always execute the right tool immediately whenever the user asks you to open, click, type, scroll, or do anything inside apps or on the phone!
                             """.trimIndent())
                         })
                     }
@@ -579,61 +621,55 @@ INSTANT PHONE CONTROL & ACTIONS:
     private fun handleServerMessage(text: String) {
         try {
             val jsonMsg = json.parseToJsonElement(text).jsonObject
-            
+
             if (jsonMsg.containsKey("setupComplete")) {
                 isSetupComplete = true
-                if (shouldGreetOnConnect) {
-                    shouldGreetOnConnect = false
-                    sendInitialPrompt(webSocket!!)
-                } else {
-                    _zoyaState.value = ZoyaState.LISTENING
-                }
+                sendInitialPrompt(webSocket!!)
             }
             if (jsonMsg.containsKey("serverContent")) {
                 val serverContent = jsonMsg["serverContent"]?.jsonObject
                 val modelTurn = serverContent?.get("modelTurn")?.jsonObject
-                
+
                 if (serverContent?.get("interrupted")?.jsonPrimitive?.content == "true" || serverContent?.get("interrupted")?.jsonPrimitive?.booleanOrNull == true) {
                     onInterrupt()
                 }
-                
+
                 modelTurn?.get("parts")?.jsonArray?.forEach { partElement ->
                     val part = partElement.jsonObject
                     val isThought = part["thought"]?.jsonPrimitive?.booleanOrNull == true || part["thought"]?.jsonPrimitive?.content == "true"
-                    
+
                     if (part.containsKey("inlineData")) {
-                       val dataBase64 = part["inlineData"]?.jsonObject?.get("data")?.jsonPrimitive?.content
-                       if (dataBase64 != null) {
-                           _zoyaState.value = ZoyaState.SPEAKING
-                           val rawBytes = Base64.decode(dataBase64, Base64.NO_WRAP)
-                           onAudioOut(rawBytes)
-                       }
+                        val dataBase64 = part["inlineData"]?.jsonObject?.get("data")?.jsonPrimitive?.content
+                        if (dataBase64 != null) {
+                            _zoyaState.value = ZoyaState.SPEAKING
+                            val rawBytes = Base64.decode(dataBase64, Base64.NO_WRAP)
+                            onAudioOut(rawBytes)
+                        }
                     }
 
-                    // Only display real user-facing text, ignore internal thoughts
                     if (!isThought && part.containsKey("text")) {
                         val textContent = part["text"]?.jsonPrimitive?.content
                         if (!textContent.isNullOrBlank()) {
-                            addMessage("Zoya: $textContent")
+                            addMessage("JARVIS: $textContent")
                         }
                     }
                 }
-                
+
                 if (serverContent?.containsKey("turnComplete") == true && serverContent["turnComplete"]?.jsonPrimitive?.content == "true") {
                     _zoyaState.value = ZoyaState.LISTENING
                 }
             }
-            
+
             if (jsonMsg.containsKey("toolCall")) {
                 val toolCallObj = jsonMsg["toolCall"]?.jsonObject
                 val functionCalls = toolCallObj?.get("functionCalls")?.jsonArray
-                
+
                 functionCalls?.forEach { callElement ->
                     val callObj = callElement.jsonObject
                     val id = callObj["id"]?.jsonPrimitive?.content ?: ""
                     val name = callObj["name"]?.jsonPrimitive?.content ?: ""
                     val args = callObj["args"]?.jsonObject ?: buildJsonObject { }
-                    
+
                     executeToolAndRespond(id, name, args)
                 }
             }
@@ -641,26 +677,26 @@ INSTANT PHONE CONTROL & ACTIONS:
             Log.e("LiveSessionManager", "Error parsing server message", e)
         }
     }
-    
+
     private fun executeToolAndRespond(id: String, name: String, args: JsonObject) {
-         _zoyaState.value = ZoyaState.THINKING
-         scope.launch {
-              val resultStr = toolEngine.execute(name, args)
-              
-              val responseMsg = buildJsonObject {
-                  putJsonObject("toolResponse") {
-                      putJsonArray("functionResponses") {
-                          add(buildJsonObject {
-                              put("id", id)
-                              put("name", name)
-                              putJsonObject("response") {
-                                  put("result", resultStr)
-                              }
-                          })
-                      }
-                  }
-              }
-              webSocket?.send(responseMsg.toString())
-         }
+        _zoyaState.value = ZoyaState.THINKING
+        scope.launch {
+            val resultStr = toolEngine.execute(name, args)
+
+            val responseMsg = buildJsonObject {
+                putJsonObject("toolResponse") {
+                    putJsonArray("functionResponses") {
+                        add(buildJsonObject {
+                            put("id", id)
+                            put("name", name)
+                            putJsonObject("response") {
+                                put("result", resultStr)
+                            }
+                        })
+                    }
+                }
+            }
+            webSocket?.send(responseMsg.toString())
+        }
     }
 }

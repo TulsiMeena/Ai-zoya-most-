@@ -1,6 +1,6 @@
 {
-  "name": "Zoya Assistant",
-  "description": "Real-time AI voice assistant powered by Gemini Live with device automations and smart actions.",
+  "name": "JARVIS AI",
+  "description": "High-tech J.A.R.V.I.S. AI Voice Assistant with holographic HUD, voice changing engine, smart automations, and executive briefing.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

@@ -3,8 +3,13 @@ package com.example.tools
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.Settings
+import com.example.accessibility.ZoyaAccessibilityService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -14,70 +19,135 @@ class ToolExecutionEngine(private val context: Context) {
     suspend fun execute(name: String, args: JsonObject): String = withContext(Dispatchers.IO) {
         try {
             when (name) {
+                // 1. OPEN APP
                 "openApp" -> {
-                    val appName = args["packageName"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing packageName"
+                    val appName = args["packageName"]?.jsonPrimitive?.content
+                        ?: args["appName"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing appName/packageName"
                     openAppGeneric(appName)
                 }
+
+                // 2. IN-APP CLICK
+                "clickTextOnScreen", "clickElementOnScreen" -> {
+                    val text = args["text"]?.jsonPrimitive?.content
+                        ?: args["query"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing text/query to click"
+                    val success = ZoyaAccessibilityService.clickTextOnScreen(text)
+                    if (success) "Successfully tapped on '$text' on screen."
+                    else "Could not locate '$text' on screen. Trying with scroll might help, or verify Accessibility Service is enabled."
+                }
+
+                // 3. IN-APP TYPE TEXT / SEARCH
+                "typeText", "inputTextOnScreen" -> {
+                    val text = args["text"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing text to type"
+                    val targetField = args["targetField"]?.jsonPrimitive?.content
+                    val append = args["append"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
+                    val success = ZoyaAccessibilityService.typeTextOnScreen(text, targetField, append)
+                    if (success) "Successfully typed '$text' into the text field."
+                    else "Could not find an active text input field. Please tap on the text box first or ensure the app is open."
+                }
+
+                // 4. SCROLL / SWIPE
+                "scrollScreen" -> {
+                    val direction = args["direction"]?.jsonPrimitive?.content ?: "down"
+                    val success = ZoyaAccessibilityService.scrollScreen(direction)
+                    if (success) "Scrolled $direction on screen."
+                    else "Unable to scroll screen. Please verify Accessibility Service permissions."
+                }
+
+                // 5. READ SCREEN CONTENT
+                "readScreenContent" -> {
+                    ZoyaAccessibilityService.readScreenContent()
+                }
+
+                // 6. GLOBAL NAVIGATION (Back, Home, Recents, Notifications, QuickSettings, Screenshot)
+                "pressNavigationButton", "performGlobalAction" -> {
+                    val action = args["action"]?.jsonPrimitive?.content ?: "back"
+                    val success = ZoyaAccessibilityService.performGlobal(action)
+                    if (success) "Executed navigation action: $action"
+                    else "Failed to execute navigation action. Accessibility Service might be offline."
+                }
+
+                // 7. CLICK COORDINATES (Percentage)
+                "clickCoordinates" -> {
+                    val x = args["xPercent"]?.jsonPrimitive?.content?.toFloatOrNull() ?: 50f
+                    val y = args["yPercent"]?.jsonPrimitive?.content?.toFloatOrNull() ?: 50f
+                    val success = ZoyaAccessibilityService.clickCoordinatesPercent(x, y)
+                    if (success) "Tapped screen at ($x%, $y%)."
+                    else "Failed to tap coordinates."
+                }
+
+                // 8. CALL CONTACT
                 "searchAndCallContact" -> {
-                    val contactName = args["contactName"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing contactName"
+                    val contactName = args["contactName"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing contactName"
                     val useDialer = args["useDialer"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
                     val simSlot = args["simSlot"]?.jsonPrimitive?.content?.toIntOrNull()
                     callContact(contactName, useDialer, simSlot)
                 }
+
+                // 9. WHATSAPP AUTO MESSAGE
                 "sendWhatsAppMessage" -> {
-                    val contactName = args["contactName"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing contactName"
+                    val contactName = args["contactName"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing contactName"
                     val message = args["message"]?.jsonPrimitive?.content ?: ""
                     sendWhatsApp(contactName, message)
                 }
+
+                // 10. GMAIL DRAFT
                 "sendGmail" -> {
                     val recipient = args["recipientEmail"]?.jsonPrimitive?.content ?: ""
                     val subject = args["subject"]?.jsonPrimitive?.content ?: ""
                     val body = args["body"]?.jsonPrimitive?.content ?: ""
                     sendEmail(recipient, subject, body)
                 }
+
+                // 11. YOUTUBE SEARCH & AUTO PLAY
                 "searchYouTube" -> {
-                    val query = args["query"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing query"
-                    searchYouTube(query)
+                    val query = args["query"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing query"
+                    val autoPlay = args["autoPlay"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: true
+                    searchYouTube(query, autoPlay)
                 }
+
+                // 12. MAPS NAVIGATION
+                "openGoogleMaps" -> {
+                    val destination = args["destination"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing destination"
+                    openGoogleMaps(destination)
+                }
+
+                // 13. WEB URL / GOOGLE SEARCH
+                "openWebUrl" -> {
+                    val urlOrQuery = args["urlOrQuery"]?.jsonPrimitive?.content
+                        ?: return@withContext "Error: Missing urlOrQuery"
+                    openBrowser(urlOrQuery)
+                }
+
+                // 14. VOLUME CONTROLS
                 "adjustVolume" -> {
-                    val direction = args["direction"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing direction (up/down/mute/unmute/max)"
+                    val direction = args["direction"]?.jsonPrimitive?.content ?: "up"
                     adjustSystemVolume(direction)
                 }
-                "toggleTorch" -> {
-                    val state = args["state"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing state (on/off)"
-                    toggleTorch(state)
-                }
-                "setBrightness" -> {
-                    val levelStr = args["level"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing level"
-                    val level = levelStr.toIntOrNull() ?: 50
-                    setBrightness(level)
-                }
                 "setVolumePercent" -> {
-                    val percentStr = args["percent"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing percent"
-                    val percent = percentStr.toIntOrNull() ?: 50
+                    val percent = args["percent"]?.jsonPrimitive?.content?.toIntOrNull() ?: 50
                     setVolumePercent(percent)
                 }
-                "openNotificationPanel" -> {
-                    openNotificationPanel()
+
+                // 15. FLASHLIGHT / TORCH
+                "toggleTorch" -> {
+                    val state = args["state"]?.jsonPrimitive?.content ?: "on"
+                    toggleTorch(state)
                 }
-                "openQuickSettings" -> {
-                    val service = com.example.accessibility.ZoyaAccessibilityService.instance
-                    if (service != null && service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) {
-                        "Opened quick settings panel."
-                    } else "Failed to open."
+
+                // 16. BRIGHTNESS
+                "setBrightness" -> {
+                    val level = args["level"]?.jsonPrimitive?.content?.toIntOrNull() ?: 50
+                    setBrightness(level)
                 }
-                "clickTextOnScreen" -> {
-                    val text = args["text"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing text"
-                    val success = com.example.accessibility.ZoyaAccessibilityService.clickTextOnScreen(text)
-                    if (success) "Clicked on '$text'." else "Failed to click on '$text'."
-                }
-                "getSimCardInfo" -> {
-                    getSimCardInfo()
-                }
-                "playMedia" -> {
-                    val query = args["query"]?.jsonPrimitive?.content ?: return@withContext "Error: Missing query"
-                    playMedia(query)
-                }
+
+                // 17. ALARM & TIMER
                 "setAlarm" -> {
                     val hour = args["hour"]?.jsonPrimitive?.content?.toIntOrNull() ?: 7
                     val minutes = args["minutes"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
@@ -89,18 +159,25 @@ class ToolExecutionEngine(private val context: Context) {
                     val message = args["message"]?.jsonPrimitive?.content ?: ""
                     setTimer(seconds, message)
                 }
-                "getCurrentTime" -> {
-                    getCurrentTimeAndDate()
+
+                // 18. SYSTEM INFO & PANELS
+                "getBatteryStatus" -> getBatteryStatus()
+                "getSimCardInfo" -> getSimCardInfo()
+                "openNotificationPanel" -> {
+                    if (ZoyaAccessibilityService.performGlobal("notifications")) "Opened notification panel."
+                    else "Failed to open notification panel."
                 }
-                "getBatteryStatus" -> {
-                    getBatteryStatus()
+                "openQuickSettings" -> {
+                    if (ZoyaAccessibilityService.performGlobal("quick_settings")) "Opened quick settings panel."
+                    else "Failed to open quick settings."
                 }
-                "openWifiSettings" -> {
-                    openWifiSettings()
+                "openWifiSettings" -> openWifiSettings()
+                "openBluetoothSettings" -> openBluetoothSettings()
+                "playMedia" -> {
+                    val query = args["query"]?.jsonPrimitive?.content ?: ""
+                    playMedia(query)
                 }
-                "openBluetoothSettings" -> {
-                    openBluetoothSettings()
-                }
+
                 else -> "Error: Tool $name not found."
             }
         } catch (e: Exception) {
@@ -109,28 +186,48 @@ class ToolExecutionEngine(private val context: Context) {
     }
 
     private fun openAppGeneric(appName: String): String {
-        val lowerName = appName.lowercase()
+        val lowerName = appName.lowercase().trim()
 
-        if (lowerName == "camera" || lowerName == "kamera") {
-            val intent = Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try {
+        if (lowerName == "camera" || lowerName == "kamera" || lowerName == "photo") {
+            val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            return try {
                 context.startActivity(intent)
-                return "Camera opened"
+                "Camera opened successfully."
             } catch (e: Exception) {
-                // Fallback to searching packages
+                "Failed to open Camera: ${e.message}"
             }
         }
 
         val pm = context.packageManager
         val packages = pm.getInstalledApplications(0)
-        
+
         var targetPackage: String? = null
         for (app in packages) {
             val name = pm.getApplicationLabel(app).toString().lowercase()
-            if (name.contains(lowerName)) {
+            if (name == lowerName || name.contains(lowerName) || app.packageName.lowercase().contains(lowerName)) {
                 targetPackage = app.packageName
                 break
+            }
+        }
+
+        if (targetPackage == null) {
+            // Direct alias mappings
+            targetPackage = when (lowerName) {
+                "whatsapp" -> "com.whatsapp"
+                "youtube" -> "com.google.android.youtube"
+                "instagram", "insta" -> "com.instagram.android"
+                "facebook", "fb" -> "com.facebook.katana"
+                "chrome", "google chrome", "browser" -> "com.android.chrome"
+                "spotify" -> "com.spotify.music"
+                "maps", "google maps" -> "com.google.android.apps.maps"
+                "gmail", "mail" -> "com.google.android.gm"
+                "settings" -> "com.android.settings"
+                "play store", "playstore" -> "com.android.vending"
+                "calculator" -> "com.google.android.calculator"
+                "clock" -> "com.google.android.deskclock"
+                else -> null
             }
         }
 
@@ -142,408 +239,277 @@ class ToolExecutionEngine(private val context: Context) {
         if (launchIntent != null) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(launchIntent)
-            return "App '$appName' launched successfully."
+            return "App '$appName' launched successfully. I am ready to operate inside it."
         }
         return "Could not launch app '$appName'"
     }
 
     private fun callContact(nameOrNumber: String, useDialer: Boolean = false, simSlot: Int? = null): String {
-        if (nameOrNumber == "121" || nameOrNumber == "*121#") {
-            return "ERROR: You tried to call 121 instead of using the contact name. DO NOT invent numbers. Use the contact name provided by the user (e.g. 'Rohit')."
-        }
-
         val isNumber = nameOrNumber.count { it.isDigit() } >= 7 || nameOrNumber.matches(Regex("^[0-9+\\-*#]+$"))
-        
+
         val number = if (isNumber) {
             nameOrNumber.replace(Regex("[^0-9+*#]"), "")
         } else {
             val matches = findContacts(nameOrNumber)
-            if (matches.isEmpty()) return "Could not find a phone number for '$nameOrNumber'. Please ask the user for the correct name."
+            if (matches.isEmpty()) return "Could not find a phone number for '$nameOrNumber'. Please verify the name in your contacts."
             matches.first().second
         }
 
         val action = if (useDialer) Intent.ACTION_DIAL else Intent.ACTION_CALL
-        val callIntent = Intent(action)
-        callIntent.data = Uri.parse("tel:$number")
-        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        
+        val callIntent = Intent(action).apply {
+            data = Uri.parse("tel:$number")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
         if (!useDialer && simSlot != null) {
             try {
-                // Common extras for sim selection
                 val slotIndex = simSlot - 1
                 callIntent.putExtra("com.android.phone.force.slot", true)
                 callIntent.putExtra("com.android.phone.extra.slot", slotIndex)
-                callIntent.putExtra("simSlot", slotIndex) // For some samsung / older models
-                
-                // For modern android versions, use TelecomManager
-                if (context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
-                    val phoneAccounts = telecomManager.callCapablePhoneAccounts
-                    if (slotIndex in 0 until phoneAccounts.size) {
-                        callIntent.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, phoneAccounts[slotIndex])
-                    }
-                }
+                callIntent.putExtra("simSlot", slotIndex)
             } catch (e: Exception) {
-                // Ignore exceptions with telecom manager
+                // ignore
             }
         }
-        
-        try {
+
+        return try {
             context.startActivity(callIntent)
-            return if (useDialer) "Opened dialer for $nameOrNumber ($number)" else "Calling $nameOrNumber ($number) via SIM $simSlot..."
+            if (useDialer) "Opened dialer for $nameOrNumber ($number)" else "Calling $nameOrNumber ($number)..."
         } catch (e: SecurityException) {
-            return "Missing CALL_PHONE permission."
+            "Missing CALL_PHONE permission."
+        } catch (e: Exception) {
+            "Failed to make call: ${e.message}"
         }
     }
 
     private fun sendWhatsApp(nameOrNumber: String, message: String): String {
-        if (nameOrNumber == "121" || nameOrNumber == "*121#") {
-            return "ERROR: You tried to use 121 instead of the contact name. DO NOT invent numbers. Use the exact contact name provided by the user."
-        }
+        val isNumber = nameOrNumber.count { it.isDigit() } >= 7 || nameOrNumber.matches(Regex("^[0-9+\\-*#]+$"))
 
-        val digitsCount = nameOrNumber.count { it.isDigit() }
-        val isNumber = digitsCount >= 7 || nameOrNumber.matches(Regex("^[0-9+\\-*# ]+$")) && digitsCount >= 5
-        
-        var targetNumber: String? = null
-        var foundContactName = nameOrNumber
-
-        if (isNumber) {
-            targetNumber = nameOrNumber.replace(Regex("[^0-9+]"), "")
+        val number = if (isNumber) {
+            nameOrNumber
         } else {
             val matches = findContacts(nameOrNumber)
-            if (matches.isNotEmpty()) {
-                val bestMatch = matches.first()
-                foundContactName = bestMatch.first
-                targetNumber = bestMatch.second.replace(Regex("[^0-9+]"), "")
-            }
+            if (matches.isEmpty()) return "Could not find a phone number for '$nameOrNumber' in contacts."
+            matches.first().second
         }
 
-        // Format clean phone number: ensure country code (default to 91 for India if 10 digits)
-        val formattedNumber = if (targetNumber != null) {
-            var num = targetNumber.trimStart('+').replace(Regex("[^0-9]"), "")
-            if (num.length == 10) {
-                num = "91$num" // default Indian country code for 10 digit numbers
-            }
-            num
-        } else null
+        val cleanNumber = number.replace(Regex("[^0-9+]"), "")
+        val url = "https://api.whatsapp.com/send?phone=$cleanNumber&text=${Uri.encode(message)}"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            data = Uri.parse(url)
+            setPackage("com.whatsapp")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
 
-        try {
-            com.example.accessibility.ZoyaAccessibilityService.shouldAutoClick = true
-
-            val intent = if (formattedNumber != null && formattedNumber.isNotEmpty()) {
-                // Direct WhatsApp Chat with prefilled text and auto send
-                val url = "https://api.whatsapp.com/send?phone=$formattedNumber&text=${Uri.encode(message)}"
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                    setPackage("com.whatsapp")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            } else {
-                // Fallback to sending text via WhatsApp chooser / contact search
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    setPackage("com.whatsapp")
-                    putExtra(Intent.EXTRA_TEXT, message)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            }
-
+        return try {
+            ZoyaAccessibilityService.shouldAutoClick = true
             context.startActivity(intent)
-            return if (formattedNumber != null) {
-                "WhatsApp par $foundContactName ($formattedNumber) ko message bhej diya gaya hai aur auto-send kiya ja raha hai."
-            } else {
-                "WhatsApp open ho gaya hai '$message' message ke saath. Contact select kijiye."
-            }
+            "Opening WhatsApp chat with $nameOrNumber and automatically transmitting message."
         } catch (e: Exception) {
-            com.example.accessibility.ZoyaAccessibilityService.shouldAutoClick = false
-            return "WhatsApp app install nahi mila ya open karne me dikkat aayi: ${e.message}"
+            ZoyaAccessibilityService.shouldAutoClick = false
+            "WhatsApp is not installed on this device."
         }
     }
 
     private fun sendEmail(recipient: String, subject: String, body: String): String {
         val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-            data = Uri.parse("mailto:") 
+            data = Uri.parse("mailto:")
             putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
             putExtra(Intent.EXTRA_SUBJECT, subject)
             putExtra(Intent.EXTRA_TEXT, body)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        try {
+        return try {
             context.startActivity(emailIntent)
-            return "Opened email client with draft."
+            "Drafted email to $recipient."
         } catch (e: Exception) {
-            return "No email client found."
+            "No email application found."
         }
     }
 
-    private fun searchYouTube(query: String): String {
-        try {
-            com.example.accessibility.ZoyaAccessibilityService.shouldAutoPlayYouTube = true
+    private suspend fun searchYouTube(query: String, autoPlay: Boolean = true): String {
+        val intent = Intent(Intent.ACTION_SEARCH).apply {
+            setPackage("com.google.android.youtube")
+            putExtra("query", query)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            if (autoPlay) {
+                // Wait briefly for YouTube search results to render, then click the top video
+                delay(2200)
+                ZoyaAccessibilityService.clickCoordinatesPercent(50f, 32f)
+                "Opened YouTube, searched '$query', and auto-played top video."
+            } else {
+                "Opened YouTube search for '$query'."
+            }
+        } catch (e: Exception) {
+            // Fallback to web YouTube
+            openBrowser("https://www.youtube.com/results?search_query=${Uri.encode(query)}")
+            "Opened YouTube web search for '$query'."
+        }
+    }
 
-            // Try opening direct search intent in YouTube app with auto-play trigger
-            val intent = Intent(Intent.ACTION_SEARCH).apply {
-                setPackage("com.google.android.youtube")
-                putExtra("query", query)
+    private fun openGoogleMaps(destination: String): String {
+        val gmmIntentUri = Uri.parse("google.navigation:q=${Uri.encode(destination)}")
+        val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri).apply {
+            setPackage("com.google.android.apps.maps")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(mapIntent)
+            "Opening Google Maps navigation to $destination."
+        } catch (e: Exception) {
+            val webMap = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(destination)}")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(intent)
-            return "YouTube par '$query' video play kiya ja raha hai."
-        } catch (e: Exception) {
-            try {
-                // Fallback to web browser or generic video player
-                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(webIntent)
-                return "YouTube search browser/app me open ho gaya: $query"
-            } catch (ex: Exception) {
-                com.example.accessibility.ZoyaAccessibilityService.shouldAutoPlayYouTube = false
-                return "YouTube open karne me asafal: ${ex.message}"
-            }
+            context.startActivity(webMap)
+            "Opened Maps search for $destination."
         }
     }
 
-    private fun levenshtein(lhs: CharSequence, rhs: CharSequence): Int {
-        val lhsLength = lhs.length
-        val rhsLength = rhs.length
-
-        var cost = IntArray(lhsLength + 1) { it }
-        var newCost = IntArray(lhsLength + 1)
-
-        for (i in 1..rhsLength) {
-            newCost[0] = i
-            for (j in 1..lhsLength) {
-                val match = if (lhs[j - 1] == rhs[i - 1]) 0 else 1
-                val costReplace = cost[j - 1] + match
-                val costInsert = cost[j] + 1
-                val costDelete = newCost[j - 1] + 1
-                newCost[j] = minOf(costInsert, costDelete, costReplace)
-            }
-            val swap = cost
-            cost = newCost
-            newCost = swap
+    private fun openBrowser(urlOrQuery: String): String {
+        val isUrl = urlOrQuery.startsWith("http://") || urlOrQuery.startsWith("https://") || urlOrQuery.contains(".com") || urlOrQuery.contains(".org")
+        val targetUrl = if (isUrl) {
+            if (!urlOrQuery.startsWith("http")) "https://$urlOrQuery" else urlOrQuery
+        } else {
+            "https://www.google.com/search?q=${Uri.encode(urlOrQuery)}"
         }
-        return cost[lhsLength]
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            "Navigated to $targetUrl"
+        } catch (e: Exception) {
+            "Failed to open browser: ${e.message}"
+        }
     }
 
     private fun findContacts(namePattern: String): List<Pair<String, String>> {
         if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             return emptyList()
         }
-        
-        try {
-            val fallbackUri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
-            val fbProjection = arrayOf(
-                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+        return try {
+            val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
             )
-            context.contentResolver.query(fallbackUri, fbProjection, null, null, null)?.use { cursor ->
-                val nameIdx = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                val numIdx = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
-                
-                val exactMatches = mutableListOf<Pair<String, String>>()
-                val startsWithMatches = mutableListOf<Pair<String, String>>()
-                val containsMatches = mutableListOf<Pair<String, String>>()
-                val fuzzyMatches = mutableListOf<Pair<Int, Pair<String, String>>>()
-                
-                // Normalize input pattern: strip honorifics like 'ji', 'bhai', 'ko', 'ko call'
-                var normalizedPattern = namePattern.lowercase()
-                    .replace(Regex("\\b(ko|ji|bhai|sir|mam|message|call|whatsapp|par|pe)\\b"), "")
-                    .trim()
-                if (normalizedPattern.isEmpty()) normalizedPattern = namePattern.lowercase()
+            val cleanPattern = namePattern.lowercase().replace(Regex("[^a-z0-9 ]"), "").trim()
+            val matches = mutableListOf<Pair<String, String>>()
 
-                val cleanPattern = normalizedPattern.replace(Regex("[^a-z0-9\\p{InDevanagari} ]"), "").trim()
-                val searchWords = cleanPattern.split(" ").filter { it.length >= 2 }
+            context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
 
                 while (cursor.moveToNext()) {
-                    val contactName = cursor.getString(nameIdx) ?: continue
-                    val contactNum = cursor.getString(numIdx) ?: continue
-                    
-                    val cleanContactName = contactName.lowercase().replace(Regex("[^a-z0-9\\p{InDevanagari} ]"), "").trim()
-                    if (cleanContactName.isEmpty()) continue
+                    val name = cursor.getString(nameIdx) ?: continue
+                    val num = cursor.getString(numIdx) ?: continue
+                    val cleanName = name.lowercase().replace(Regex("[^a-z0-9 ]"), "").trim()
 
-                    val contactNameNoSpace = cleanContactName.replace(" ", "")
-                    val patternNoSpace = cleanPattern.replace(" ", "")
-
-                    if (contactNameNoSpace.equals(patternNoSpace, ignoreCase = true) || cleanContactName.equals(cleanPattern, ignoreCase = true)) {
-                        exactMatches.add(Pair(contactName, contactNum))
-                    } else if (contactNameNoSpace.startsWith(patternNoSpace, ignoreCase = true) || cleanContactName.startsWith(cleanPattern, ignoreCase = true)) {
-                        startsWithMatches.add(Pair(contactName, contactNum))
-                    } else if (searchWords.isNotEmpty() && searchWords.any { cleanContactName.contains(it, ignoreCase = true) }) {
-                        containsMatches.add(Pair(contactName, contactNum))
-                    } else if (patternNoSpace.isNotEmpty() && contactNameNoSpace.contains(patternNoSpace, ignoreCase = true) && patternNoSpace.length >= 2) {
-                        containsMatches.add(Pair(contactName, contactNum))
+                    if (cleanName.contains(cleanPattern) || cleanPattern.contains(cleanName)) {
+                        matches.add(Pair(name, num))
                     }
-                    
-                    if (patternNoSpace.length >= 3) {
-                        val distance = levenshtein(contactNameNoSpace, patternNoSpace)
-                        if (distance <= 2) {
-                            fuzzyMatches.add(Pair(distance, Pair(contactName, contactNum)))
-                        }
-                    }
-                }
-                
-                if (exactMatches.isNotEmpty()) return exactMatches.distinctBy { it.second }
-                if (startsWithMatches.isNotEmpty()) return startsWithMatches.distinctBy { it.second }
-                if (containsMatches.isNotEmpty()) return containsMatches.distinctBy { it.second }
-                if (fuzzyMatches.isNotEmpty()) {
-                    return fuzzyMatches.sortedBy { it.first }.map { it.second }.distinctBy { it.second }
                 }
             }
+            matches.distinctBy { it.second }
         } catch (e: Exception) {
-            android.util.Log.e("ZoyaTools", "Error finding contact", e)
+            emptyList()
         }
-        return emptyList()
     }
 
     private fun adjustSystemVolume(direction: String): String {
         val ctx = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) context.createAttributionContext("zoya_audio") else context
         val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
         val streamType = android.media.AudioManager.STREAM_MUSIC
-        try {
+        return try {
             when (direction.lowercase()) {
-                "up" -> {
+                "up", "increase" -> {
                     audioManager.adjustStreamVolume(streamType, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI)
-                    return "Volume increased"
+                    "Volume increased."
                 }
-                "down" -> {
+                "down", "decrease" -> {
                     audioManager.adjustStreamVolume(streamType, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
-                    return "Volume decreased"
+                    "Volume decreased."
                 }
                 "mute" -> {
                     audioManager.adjustStreamVolume(streamType, android.media.AudioManager.ADJUST_MUTE, android.media.AudioManager.FLAG_SHOW_UI)
-                    return "Volume muted"
+                    "Volume muted."
                 }
                 "unmute" -> {
                     audioManager.adjustStreamVolume(streamType, android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI)
-                    return "Volume unmuted"
+                    "Volume unmuted."
                 }
                 "max" -> {
                     val maxVol = audioManager.getStreamMaxVolume(streamType)
                     audioManager.setStreamVolume(streamType, maxVol, android.media.AudioManager.FLAG_SHOW_UI)
-                    return "Volume set to maximum"
+                    "Volume set to maximum."
                 }
-                else -> return "Unknown volume direction. Use up, down, mute, or max."
+                else -> "Unknown volume action: $direction"
             }
         } catch (e: Exception) {
-            return "Failed to adjust volume: \${e.message}"
-        }
-    }
-
-    private fun toggleTorch(state: String): String {
-        try {
-            val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
-            val cameraId = cameraManager.cameraIdList[0]
-            if (state.lowercase() == "on") {
-                cameraManager.setTorchMode(cameraId, true)
-                return "Torch turned on"
-            } else {
-                cameraManager.setTorchMode(cameraId, false)
-                return "Torch turned off"
-            }
-        } catch (e: Exception) {
-            return "Failed to toggle torch: \${e.message}"
-        }
-    }
-
-    private fun setBrightness(level: Int): String {
-        try {
-            if (!android.provider.Settings.System.canWrite(context)) {
-                val intent = Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS)
-                intent.data = android.net.Uri.parse("package:" + context.packageName)
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
-                return "Prompted user for write settings permission to change brightness. Please try again after permission is granted."
-            }
-            
-            // Level is 0-100, normalize to 0-255
-            val brightness = (level * 255) / 100
-            android.provider.Settings.System.putInt(
-                context.contentResolver,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-            )
-            android.provider.Settings.System.putInt(
-                context.contentResolver,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS,
-                brightness
-            )
-            return "Brightness set to $level%"
-        } catch (e: Exception) {
-            return "Failed to set brightness: \${e.message}"
-        }
-    }
-
-    private fun playMedia(query: String): String {
-        try {
-            val intent = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-            intent.putExtra(android.app.SearchManager.QUERY, query)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            return "Started playing media for query: $query"
-        } catch (e: Exception) {
-            return "Failed to play media (no suitable app found): \${e.message}"
+            "Failed to adjust volume: ${e.message}"
         }
     }
 
     private fun setVolumePercent(percent: Int): String {
-        try {
+        return try {
             val ctx = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) context.createAttributionContext("zoya_audio") else context
-        val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
             val streamType = android.media.AudioManager.STREAM_MUSIC
             val maxVol = audioManager.getStreamMaxVolume(streamType)
-            val targetVol = (maxVol * Math.max(0, Math.min(100, percent))) / 100
-            audioManager.setStreamVolume(streamType, targetVol, android.media.AudioManager.FLAG_SHOW_UI)
-            return "Volume set to $percent%"
+            val target = (maxVol * percent.coerceIn(0, 100)) / 100
+            audioManager.setStreamVolume(streamType, target, android.media.AudioManager.FLAG_SHOW_UI)
+            "Volume set to $percent%."
         } catch (e: Exception) {
-            return "Failed to set volume: \${e.message}"
+            "Failed to set volume: ${e.message}"
         }
     }
 
-    private fun openNotificationPanel(): String {
-        try {
-            val service = com.example.accessibility.ZoyaAccessibilityService.instance
-            if (service != null) {
-                val success = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
-                if (success) {
-                    return "Opened notification panel."
-                } else {
-                    return "Accessibility service failed to open notification panel."
+    private fun toggleTorch(state: String): String {
+        return try {
+            val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+            val cameraId = cameraManager.cameraIdList[0]
+            val enable = state.lowercase() == "on" || state.lowercase() == "true"
+            cameraManager.setTorchMode(cameraId, enable)
+            "Flashlight turned ${if (enable) "ON" else "OFF"}."
+        } catch (e: Exception) {
+            "Failed to toggle flashlight: ${e.message}"
+        }
+    }
+
+    private fun setBrightness(level: Int): String {
+        return try {
+            if (!Settings.System.canWrite(context)) {
+                val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
+                context.startActivity(intent)
+                "Please permit Write Settings to adjust screen brightness."
             } else {
-                return "Accessibility service not running. Enable Zoya Automation in Settings > Accessibility."
+                val brightness = (level.coerceIn(0, 100) * 255) / 100
+                Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, brightness)
+                "Brightness set to $level%."
             }
         } catch (e: Exception) {
-            return "Error opening notification panel: \${e.message}"
-        }
-    }
-
-    private fun getSimCardInfo(): String {
-        if (context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            return "Unable to determine SIM cards because READ_PHONE_STATE permission is lacking. Proceed assuming 1 SIM."
-        }
-        try {
-            val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
-            val phoneAccounts = telecomManager.callCapablePhoneAccounts
-            return "The device has \${phoneAccounts.size} active calling SIM cards."
-        } catch (e: Exception) {
-            return "Error determining SIM cards: \${e.message}. Proceed assuming 1 SIM."
+            "Failed to set brightness: ${e.message}"
         }
     }
 
     private fun setAlarm(hour: Int, minutes: Int, message: String): String {
         return try {
-            val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
-                putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
-                putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minutes)
-                if (message.isNotBlank()) {
-                    putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, message)
-                }
-                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                putExtra(AlarmClock.EXTRA_MINUTES, minutes)
+                if (message.isNotBlank()) putExtra(AlarmClock.EXTRA_MESSAGE, message)
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            val formattedTime = String.format(java.util.Locale.US, "%02d:%02d", hour, minutes)
-            "Alarm set for $formattedTime" + if (message.isNotBlank()) " ($message)" else ""
+            String.format(java.util.Locale.US, "Alarm configured for %02d:%02d%s", hour, minutes, if (message.isNotBlank()) " ($message)" else "")
         } catch (e: Exception) {
             "Failed to set alarm: ${e.message}"
         }
@@ -551,73 +517,77 @@ class ToolExecutionEngine(private val context: Context) {
 
     private fun setTimer(seconds: Int, message: String): String {
         return try {
-            val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
-                putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds)
-                if (message.isNotBlank()) {
-                    putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, message)
-                }
-                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                if (message.isNotBlank()) putExtra(AlarmClock.EXTRA_MESSAGE, message)
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
             val minutes = seconds / 60
-            "Timer/reminder set for ${if (minutes > 0) "$minutes minutes" else "$seconds seconds"}" + if (message.isNotBlank()) " ($message)" else ""
+            "Timer set for ${if (minutes > 0) "$minutes minutes" else "$seconds seconds"}."
         } catch (e: Exception) {
             "Failed to set timer: ${e.message}"
         }
     }
 
-    private fun getCurrentTimeAndDate(): String {
-        return try {
-            val now = java.util.Date()
-            val timeFormat = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault())
-            val dateFormat = java.text.SimpleDateFormat("EEEE, dd MMMM yyyy", java.util.Locale.getDefault())
-            val timeZone = java.util.TimeZone.getDefault().displayName
-            val timeStr = timeFormat.format(now)
-            val dateStr = dateFormat.format(now)
-            "Abhi samay $timeStr hai, aur aaj $dateStr hai (Timezone: $timeZone)."
-        } catch (e: Exception) {
-            val now = java.util.Date().toString()
-            "Current device time is $now"
-        }
-    }
-
     private fun getBatteryStatus(): String {
         return try {
-            val batteryIntent = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val level = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-            val scale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
-            val status = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val intent = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = intent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val status = intent?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
             val isCharging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
-            val batteryPct = if (level != -1 && scale != -1) (level * 100 / scale) else level
-            
-            "Battery is at $batteryPct% (${if (isCharging) "Charging" else "Not charging"})."
+            val pct = if (level != -1 && scale != -1) (level * 100 / scale) else level
+            "Device power is currently at $pct% (${if (isCharging) "Charging" else "On battery"})."
         } catch (e: Exception) {
-            "Failed to get battery status: ${e.message}"
+            "Unable to read battery status: ${e.message}"
         }
     }
 
     private fun openWifiSettings(): String {
         return try {
-            val intent = Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             context.startActivity(intent)
-            "Opened Wi-Fi settings"
+            "Opened Wi-Fi settings."
         } catch (e: Exception) {
-            "Failed to open Wi-Fi settings: ${e.message}"
+            "Failed to open Wi-Fi settings."
         }
     }
 
     private fun openBluetoothSettings(): String {
         return try {
-            val intent = Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+            val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            context.startActivity(intent)
+            "Opened Bluetooth settings."
+        } catch (e: Exception) {
+            "Failed to open Bluetooth settings."
+        }
+    }
+
+    private fun getSimCardInfo(): String {
+        if (context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return "Unable to determine SIM cards because READ_PHONE_STATE is missing. Standard SIM slot will be used."
+        }
+        return try {
+            val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+            val phoneAccounts = telecomManager.callCapablePhoneAccounts
+            "Device has ${phoneAccounts.size} active calling SIM cards."
+        } catch (e: Exception) {
+            "1 active SIM available."
+        }
+    }
+
+    private fun playMedia(query: String): String {
+        return try {
+            val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
+                putExtra(android.app.SearchManager.QUERY, query)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            "Opened Bluetooth settings"
+            "Playing audio for '$query'."
         } catch (e: Exception) {
-            "Failed to open Bluetooth settings: ${e.message}"
+            "Failed to play media: ${e.message}"
         }
     }
 }
