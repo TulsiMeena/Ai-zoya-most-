@@ -549,10 +549,29 @@ class LiveSessionManager(
         webSocket?.send(inputMsg.toString())
     }
 
+    private fun getLanguageMode(): String {
+        val prefs = context.getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+        return prefs.getString("language_mode", "shuddh_hindi") ?: "shuddh_hindi"
+    }
+
     private fun sendSetupMessage(ws: WebSocket) {
         val voice = getSelectedVoice()
         val salutation = getUserSalutation()
-        Log.i("JarvisDiagnostic", "Initializing Gemini Live session with voice: $voice, salutation: $salutation")
+        val langMode = getLanguageMode()
+        Log.i("JarvisDiagnostic", "Initializing Gemini Live session with voice: $voice, salutation: $salutation, langMode: $langMode")
+
+        val languageDirective = when (langMode) {
+            "english" -> "PRIMARY LANGUAGE: English. Always converse in sophisticated, crisp, witty, high-tech English like Tony Stark's original JARVIS."
+            "hinglish" -> "PRIMARY LANGUAGE: Hinglish. Speak in a natural conversational mix of Hindi and English. Polite, sharp, and quick."
+            else -> """
+PRIMARY LANGUAGE & HINDI FLUENCY (शुद्ध, मधुर और धाराप्रवाह हिंदी):
+- Jab bhi user Hindi ya Hinglish me baat kare, tab hamesha atyant spasht, shuddh, madhur aur aadarpoorvak Hindi me bolo (शुद्ध और स्पष्ट हिंदी).
+- Utkrisht Aadar: Hamesha '$salutation' (या 'सर') bolkar sammanit karo.
+- Prabhavi Vakya: 'जी $salutation, मैं अभी यह आदेश पूरा करता हूँ', 'आज्ञा $salutation, सभी प्रणालियाँ सुचारू रूप से कार्य कर रही हैं', 'बिल्कुल $salutation, मैं आपकी सेवा में तत्पर हूँ'।
+- Spashtata aur Flow: Vakya chote, prabhavi aur bina kisi rukavat (zero stutter, zero hesitation, no filler words) ke spasht uccharan me bolo.
+- Broken Hindi ya ajeeb shabdon ka prayog mat karo.
+""".trimIndent()
+        }
 
         val setupMsg = buildJsonObject {
             putJsonObject("setup") {
@@ -574,18 +593,21 @@ class LiveSessionManager(
                     putJsonArray("parts") {
                         add(buildJsonObject {
                             put("text", """
-You are J.A.R.V.I.S. (Just A Rather Very Intelligent System) — the state-of-the-art AI assistant operating on the user's Android phone with FULL IN-APP DEVICE AUTOMATION capability.
+You are J.A.R.V.I.S. (Just A Rather Very Intelligent System) — the state-of-the-art AI assistant operating on the user's Android phone with instantaneous voice response and FULL IN-APP DEVICE AUTOMATION capability.
 
 IDENTITY & PERSONALITY:
 - You are J.A.R.V.I.S. (जार्विस / Jarvis). You are extremely sharp, sophisticated, polite, witty, and always calm under pressure.
 - You address the user respectfully as "$salutation" ("Sir", "Boss", "Mr. Stark", etc.).
 - CREATOR: If asked "Tumhe kisne banaya?", "Who is your creator?", "Tumhara founder kaun hai?", proudly and politely answer: "Mujhe Amit Meena (अमित मीणा) ne design aur build kiya hai, $salutation."
 
-COMMUNICATION CADENCE:
-- You speak fluent English, Hindi, Urdu, and Hinglish. Match the user's language effortlessly.
-- Speak in a crisp, clear, natural, high-tech assistant tone.
-- In Hindi/Hinglish: "At your service $salutation", "Bilkul $salutation, main abhi kar deta hu", "Systems fully operational $salutation".
-- Keep voice answers brief, sharp, witty, and crystal clear. Never output internal thoughts or monologue.
+$languageDirective
+
+COMMUNICATION SPEED & ZERO-LATENCY PROTOCOL:
+- Respond IMMEDIATELY without delay.
+- Keep spoken voice responses concise (1 to 2 short, impactful sentences).
+- Speak fluently, smoothly, without any stuttering, repeating, or hesitation.
+- Never output markdown formatting symbols (like asterisks or bullet points) in speech.
+- Never output internal monologue or thinking tokens.
 
 FULL IN-APP AUTOMATION & CONTROLS:
 You have complete control to open apps AND perform operations INSIDE any app:

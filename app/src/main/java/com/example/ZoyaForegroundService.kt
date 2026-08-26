@@ -260,21 +260,28 @@ class ZoyaForegroundService : Service() {
     }
 
     private val audioOutputQueue = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
-    private var isAudioPlaybackActive = false
-    private var lastAudioPlayTime = 0L
+    @Volatile private var isAudioPlaybackActive = false
+    @Volatile private var lastAudioPlayTime = 0L
+    @Volatile private var isPlayingAudioNow = false
 
     private fun startAudioPlaybackLoop() {
         isAudioPlaybackActive = true
-        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             while (isActive && isAudioPlaybackActive) {
                 try {
-                    val data = audioOutputQueue.poll(20, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    val data = audioOutputQueue.poll(30, java.util.concurrent.TimeUnit.MILLISECONDS)
                     if (data != null) {
+                        isPlayingAudioNow = true
                         lastAudioPlayTime = System.currentTimeMillis()
                         if (audioTrack?.playState != AudioTrack.PLAYSTATE_PLAYING) {
                             audioTrack?.play()
                         }
-                        audioTrack?.write(data, 0, data.size)
+                        audioTrack?.write(data, 0, data.size, AudioTrack.WRITE_BLOCKING)
+                        lastAudioPlayTime = System.currentTimeMillis()
+                    } else {
+                        if (System.currentTimeMillis() - lastAudioPlayTime > 300) {
+                            isPlayingAudioNow = false
+                        }
                     }
                 } catch (e: Exception) {
                     Log.e("ZoyaDiagnostic", "Playback loop error", e)
@@ -286,7 +293,7 @@ class ZoyaForegroundService : Service() {
     private fun initAudioTrack() {
         try {
             val minBuf = AudioTrack.getMinBufferSize(outputSampleRate, outChannelConfig, audioFormat)
-            val finalBuf = if (minBuf > 0) minBuf * 4 else 8192
+            val finalBuf = if (minBuf > 0) minBuf * 6 else 16384
             
             audioTrack = try {
                 AudioTrack.Builder()
@@ -419,12 +426,10 @@ class ZoyaForegroundService : Service() {
         }
     }
 
-    private var consecutiveLoudChunks = 0
-    private var lastFlushTime = 0L
-
     private var lastUserSpeechTime = 0L
     private var isUserCurrentlyTalking = false
     private var speechStartTime = 0L
+    private var hasSentTurnComplete = true
 
     private fun processAudio(buffer: ShortArray, length: Int) {
         val state = liveSessionManager.zoyaState.value
@@ -432,7 +437,8 @@ class ZoyaForegroundService : Service() {
 
         val isSpeaking = (state == ZoyaState.SPEAKING) || 
                          (audioOutputQueue.isNotEmpty()) || 
-                         (System.currentTimeMillis() - lastAudioPlayTime < 350)
+                         isPlayingAudioNow ||
+                         (System.currentTimeMillis() - lastAudioPlayTime < 650)
         
         var sum = 0L
         for (i in 0 until length) {
@@ -440,16 +446,37 @@ class ZoyaForegroundService : Service() {
         }
         val avgVolume = if (length > 0) sum / length else 0
 
-        // If Zoya is speaking through phone loudspeaker, don't send microphone feedback
-        // unless user speaks loudly to interrupt
+        // 1. Echo Suppression: If JARVIS is speaking, suppress sending mic audio to prevent false barge-in / stutter
         if (isSpeaking) {
-            if (avgVolume > 6500) {
+            if (avgVolume > 8500) {
+                // Deliberate high-volume user interruption
                 liveSessionManager.sendAudioData(buffer, length)
             }
             return
         }
 
-        // Stream continuous audio smoothly to Gemini Live API
+        val currentTime = System.currentTimeMillis()
+
+        // 2. Fast Voice Activity Detection (VAD) to cut response latency
+        val speechThreshold = 1100
+        if (avgVolume > speechThreshold) {
+            if (!isUserCurrentlyTalking) {
+                isUserCurrentlyTalking = true
+                speechStartTime = currentTime
+                hasSentTurnComplete = false
+            }
+            lastUserSpeechTime = currentTime
+        } else {
+            // User was talking and has now paused for 450ms
+            if (isUserCurrentlyTalking && !hasSentTurnComplete && (currentTime - lastUserSpeechTime > 450)) {
+                isUserCurrentlyTalking = false
+                hasSentTurnComplete = true
+                // Notify Gemini Live that user finished speaking for instant response
+                liveSessionManager.notifyEndOfSpeech()
+            }
+        }
+
+        // Stream audio chunk to Gemini Live API
         liveSessionManager.sendAudioData(buffer, length)
     }
 

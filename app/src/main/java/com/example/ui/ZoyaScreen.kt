@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -737,13 +738,16 @@ fun JarvisHomeScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // In-App Mobile Automation HUD (Accessibility Engine)
+                // In-App Mobile Automation HUD (Accessibility & Display Over Apps Engine)
                 val isAccessibilityActive = ZoyaAccessibilityService.isServiceActive()
+                val isOverlayAllowed = Settings.canDrawOverlays(context)
+                val isFullyArmed = isAccessibilityActive && isOverlayAllowed
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, if (isAccessibilityActive) JarvisCyan.copy(alpha = 0.4f) else JarvisGold.copy(alpha = 0.5f))
+                    border = BorderStroke(1.dp, if (isFullyArmed) JarvisCyan.copy(alpha = 0.5f) else JarvisGold.copy(alpha = 0.6f))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -755,41 +759,109 @@ fun JarvisHomeScreen(
                                 Icon(
                                     Icons.Filled.TouchApp,
                                     contentDescription = null,
-                                    tint = if (isAccessibilityActive) JarvisCyanBright else JarvisGold,
+                                    tint = if (isFullyArmed) JarvisCyanBright else JarvisGold,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        "In-App Full Automation (ऑटोमेशन)",
+                                        "In-App Full Control & Automation",
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     )
                                     Text(
-                                        if (isAccessibilityActive) "Accessibility Service Active (पूर्ण नियंत्रण सक्षम)" else "Enable Accessibility for in-app clicks & typing",
-                                        color = if (isAccessibilityActive) JarvisGreen else JarvisGold,
+                                        if (isFullyArmed) "सभी परमिशन्स सक्रिय (Full In-App Control Enabled)"
+                                        else "Enable Accessibility & Display Over Apps",
+                                        color = if (isFullyArmed) JarvisGreen else JarvisGold,
                                         fontSize = 11.sp
                                     )
                                 }
                             }
 
-                            if (!isAccessibilityActive) {
-                                Button(
-                                    onClick = {
+                            if (isFullyArmed) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = "Active", tint = JarvisGreen, modifier = Modifier.size(22.dp))
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Permission Badges & Triggers
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // 1. Accessibility Service
+                            Button(
+                                onClick = {
+                                    if (!isAccessibilityActive) {
                                         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                         }
                                         context.startActivity(intent)
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = JarvisGold.copy(alpha = 0.2f)),
-                                    border = BorderStroke(1.dp, JarvisGold),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text("Enable", color = JarvisGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isAccessibilityActive) JarvisGreen.copy(alpha = 0.15f) else JarvisGold.copy(alpha = 0.18f)
+                                ),
+                                border = BorderStroke(1.dp, if (isAccessibilityActive) JarvisGreen.copy(alpha = 0.6f) else JarvisGold),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        if (isAccessibilityActive) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                                        contentDescription = null,
+                                        tint = if (isAccessibilityActive) JarvisGreen else JarvisGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        if (isAccessibilityActive) "1. Accessibility ✓" else "1. Accessibility (चालू करें)",
+                                        color = if (isAccessibilityActive) JarvisGreen else JarvisGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-                            } else {
-                                Icon(Icons.Filled.CheckCircle, contentDescription = "Active", tint = JarvisGreen, modifier = Modifier.size(20.dp))
+                            }
+
+                            // 2. Display Over Other Apps (Overlay)
+                            Button(
+                                onClick = {
+                                    if (!isOverlayAllowed) {
+                                        val intent = Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            android.net.Uri.parse("package:${context.packageName}")
+                                        ).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        context.startActivity(intent)
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isOverlayAllowed) JarvisGreen.copy(alpha = 0.15f) else JarvisGold.copy(alpha = 0.18f)
+                                ),
+                                border = BorderStroke(1.dp, if (isOverlayAllowed) JarvisGreen.copy(alpha = 0.6f) else JarvisGold),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        if (isOverlayAllowed) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                                        contentDescription = null,
+                                        tint = if (isOverlayAllowed) JarvisGreen else JarvisGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        if (isOverlayAllowed) "2. Display Over Apps ✓" else "2. Display Over Apps",
+                                        color = if (isOverlayAllowed) JarvisGreen else JarvisGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
@@ -1012,13 +1084,17 @@ fun JarvisVoiceChangerScreen(
     var userSalutation by remember {
         mutableStateOf(prefs.getString("user_salutation", "Sir") ?: "Sir")
     }
+    var languageMode by remember {
+        mutableStateOf(prefs.getString("language_mode", "shuddh_hindi") ?: "shuddh_hindi")
+    }
 
-    fun saveAndApplyVoice(voice: String, pitch: Float, speed: Float, salutation: String) {
+    fun saveAndApplyVoice(voice: String, pitch: Float, speed: Float, salutation: String, lang: String = languageMode) {
         prefs.edit()
             .putString("selected_voice", voice)
             .putFloat("voice_pitch", pitch)
             .putFloat("voice_speed", speed)
             .putString("user_salutation", salutation)
+            .putString("language_mode", lang)
             .apply()
 
         oldPrefs.edit()
@@ -1026,19 +1102,26 @@ fun JarvisVoiceChangerScreen(
             .putFloat("voice_pitch", pitch)
             .putFloat("voice_speed", speed)
             .putString("user_salutation", salutation)
+            .putString("language_mode", lang)
             .apply()
 
         ZoyaForegroundService.activeService?.applyVoiceSettings(pitch, speed)
     }
 
-    fun testSpokenSample(voice: String, pitch: Float, speed: Float, salutation: String) {
-        val testText = when (voice) {
-            "Puck" -> "At your service, $salutation. J.A.R.V.I.S. core is fully online. All protocols operational."
-            "Charon" -> "Command acknowledged, $salutation. Sub-zero tactical matrix armed and listening."
-            "Kore" -> "Quantum analytics initialized, $salutation. Ready to assist with maximum precision."
-            "Fenrir" -> "Titan defense protocol active, $salutation. Heavy systems nominal."
-            "Aoede" -> "F.R.I.D.A.Y. online, $salutation. All audio frequencies calibrated and ready."
-            else -> "At your service, $salutation. J.A.R.V.I.S. online."
+    fun testSpokenSample(voice: String, pitch: Float, speed: Float, salutation: String, lang: String = languageMode) {
+        val testText = if (lang == "shuddh_hindi") {
+            "नमस्ते $salutation! जार्विस की सभी प्रणालियाँ पूर्णतः सक्रिय हैं। मैं आपकी सेवा में तत्पर हूँ।"
+        } else if (lang == "hinglish") {
+            "Hello $salutation! JARVIS online hai, sabhi systems active hain. Bataiye kya karna hai."
+        } else {
+            when (voice) {
+                "Puck" -> "At your service, $salutation. J.A.R.V.I.S. core is fully online. All protocols operational."
+                "Charon" -> "Command acknowledged, $salutation. Sub-zero tactical matrix armed and listening."
+                "Kore" -> "Quantum analytics initialized, $salutation. Ready to assist with maximum precision."
+                "Fenrir" -> "Titan defense protocol active, $salutation. Heavy systems nominal."
+                "Aoede" -> "F.R.I.D.A.Y. online, $salutation. All audio frequencies calibrated and ready."
+                else -> "At your service, $salutation. J.A.R.V.I.S. online."
+            }
         }
 
         val service = ZoyaForegroundService.activeService
@@ -1223,7 +1306,102 @@ fun JarvisVoiceChangerScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            // Language & Hindi Mode Selector Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = JarvisObsidianCard),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, JarvisCyan.copy(alpha = 0.35f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "LANGUAGE & HINDI DIALECT (भाषा और शैली)",
+                            color = JarvisCyanBright,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            when (languageMode) {
+                                "shuddh_hindi" -> "शुद्ध हिंदी"
+                                "hinglish" -> "Hinglish"
+                                else -> "English"
+                            },
+                            color = JarvisGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    listOf(
+                        Triple("shuddh_hindi", "शुद्ध हिंदी (Pure & Fluent Hindi)", "स्पष्ट, धाराप्रवाह, मधुर और शुद्ध हिंदी (Zero Stutter, Instant Response)"),
+                        Triple("hinglish", "हिंग्लिश (Hinglish / Hybrid)", "Natural conversational mix of Hindi & English tech terminology"),
+                        Triple("english", "English (Stark AI Edition)", "Crisp, sophisticated British tech AI assistant dialect")
+                    ).forEach { (modeKey, title, subtitle) ->
+                        val isLangSelected = languageMode == modeKey
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable {
+                                    languageMode = modeKey
+                                    saveAndApplyVoice(selectedVoice, voicePitch, voiceSpeed, userSalutation, modeKey)
+                                },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isLangSelected) JarvisDeepBlue else JarvisObsidianCard
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                if (isLangSelected) 1.5.dp else 1.dp,
+                                if (isLangSelected) JarvisCyanBright else Color.White.copy(alpha = 0.08f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isLangSelected) {
+                                    Icon(
+                                        Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = JarvisCyanBright,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .border(1.5.dp, Color.Gray.copy(alpha = 0.6f), CircleShape)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        title,
+                                        color = if (isLangSelected) JarvisCyanBright else Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        subtitle,
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // User Title / Salutation Section
             Card(
@@ -1261,7 +1439,7 @@ fun JarvisVoiceChangerScreen(
                                     )
                                     .clickable {
                                         userSalutation = title
-                                        saveAndApplyVoice(selectedVoice, voicePitch, voiceSpeed, title)
+                                        saveAndApplyVoice(selectedVoice, voicePitch, voiceSpeed, title, languageMode)
                                     }
                                     .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center
