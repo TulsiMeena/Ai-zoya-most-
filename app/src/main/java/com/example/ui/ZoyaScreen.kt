@@ -253,8 +253,11 @@ fun JarvisHomeScreen(
     }
 
     LaunchedEffect(Unit) {
+        serviceStarted = (ZoyaForegroundService.activeService != null)
+        jarvisState = ZoyaForegroundService.currentState
         ZoyaForegroundService.onStateChange = { state ->
             jarvisState = state
+            serviceStarted = (ZoyaForegroundService.activeService != null)
         }
     }
 

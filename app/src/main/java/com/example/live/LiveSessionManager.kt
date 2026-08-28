@@ -513,7 +513,16 @@ class LiveSessionManager(
             val endTurnMessage = buildJsonObject {
                 putJsonObject("clientContent") {
                     put("turnComplete", true)
-                    putJsonArray("turns") {}
+                    putJsonArray("turns") {
+                        add(buildJsonObject {
+                            put("role", "user")
+                            putJsonArray("parts") {
+                                add(buildJsonObject {
+                                    put("text", "")
+                                })
+                            }
+                        })
+                    }
                 }
             }.toString()
             webSocket?.send(endTurnMessage)
